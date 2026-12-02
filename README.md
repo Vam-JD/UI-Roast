@@ -1,8 +1,8 @@
 # UI Roast - HCI Audit System
 
-A Python console app that audits student web pages against HCI guidelines.
-You enter a page's colors, font size, button size and answers to 10 Nielsen
-heuristic questions. UI Roast checks them, gives a score out of 100, lists
+A Python app (window and console versions) that audits student web pages
+against HCI guidelines. You enter a page's colors, font size, button size and
+answers to 10 Nielsen heuristic questions, or measure them on a screenshot. UI Roast checks them, gives a score out of 100, lists
 issues with fix suggestions, and saves everything in `audits.json`.
 
 Python 3 standard library only. No installs needed.
@@ -12,6 +12,13 @@ Python 3 standard library only. No installs needed.
 **Add an audit.** Each color pair shows a live preview and its contrast ratio as you type.
 
 ![Add audit form](screenshots/add_audit_form.png)
+
+**Measure from a screenshot.** Open a PNG screenshot of your page, drag a box around a line
+of text to get its text color, background color, contrast ratio and estimated font size,
+click to pick exact colors, or drag around the main button to measure it. The "Use" buttons
+fill in the form.
+
+![Measure from screenshot tool](screenshots/measure_tool.png)
 
 **Audit results.** Passed checks are green, failed checks red, and every issue has a fix suggestion.
 
@@ -59,6 +66,26 @@ python main.py
 In the console, type `cancel` at any prompt to go back to the menu without
 saving. In the window version, press Cancel or Esc.
 
+## Measuring from a screenshot (window version)
+
+1. Take a screenshot of your web page and save it as **PNG** (Windows: Win + Shift + S,
+   then save; standard tkinter cannot open JPG, so re-save a JPG as PNG in Paint).
+2. In Add New Audit, press **Measure from Screenshot...** and open the PNG.
+3. Set **Screen scale** to your Windows display scale (Settings > Display) when the
+   screenshot was taken, e.g. 125%, so sizes are in real CSS pixels.
+4. Use the tools:
+   - **Select text**: drag a box around one line of body text (with letters like h and g).
+     The most common color is the background, the strongest other color is the text,
+     and the font size is estimated from the letter height.
+   - **Pick colors**: click a letter, then the background. Clicks on thin letters snap to
+     the strongest text color nearby, because letter edges are blurry (anti-aliased).
+   - **Measure button**: drag a box tightly around the main button.
+5. Press **Use colors** (choose pair 1-3), **Use font size** and **Use button size**, then
+   check the values in the form. The font size is an estimate; check it in the
+   browser's developer tools if you can.
+
+The checklist questions still need a person to answer them.
+
 ## How to run the tests
 
 ```
@@ -70,6 +97,8 @@ python -m unittest test_rules -v
 | File | What it does |
 |------|--------------|
 | gui.py | Window (GUI) version, built with tkinter |
+| screenshot_tool.py | "Measure from Screenshot" window (color picker, text and button measuring) |
+| image_tools.py | Pixel math for the screenshot tool (colors, letter height, font size) |
 | main.py | Console version: menu loop and all screens |
 | audit_tools.py | Shared audit logic used by both versions |
 | storage.py | Loads/saves audits.json, backs up a damaged file |

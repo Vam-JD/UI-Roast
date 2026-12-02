@@ -17,6 +17,7 @@ import tones
 import ai_review
 import report
 import audit_tools
+import screenshot_tool
 
 # ---------------------------------------------------------------
 # Look and feel (12 pt is about 16 px, our own font-size rule!)
@@ -256,6 +257,14 @@ def show_form(record, index):
     form["auditor"] = add_entry_row(grid, row, "Auditor name", "text, e.g. Juan Dela Cruz", auditor)
     row = row + 1
 
+    # optional: measure the colors and sizes on a screenshot instead of typing them
+    measure_row = tk.Frame(grid, bg="#E0E7FF", padx=10, pady=8)
+    measure_row.grid(row=row, column=0, columnspan=5, sticky="we", pady=(14, 0))
+    make_button(measure_row, "Measure from Screenshot...", open_screenshot_tool, primary=True).pack(side="left")
+    tk.Label(measure_row, text="Pick colors, font size and button size from a PNG screenshot.",
+             font=BODY_FONT, bg="#E0E7FF", fg="#1E1B4B").pack(side="left", padx=10)
+    row = row + 1
+
     # color pairs with a live preview and contrast ratio
     tk.Label(grid, text="Color pairs (hex #RRGGBB). Pair 1 is required, pairs 2-3 are optional.",
              font=BOLD_FONT, bg=CONTENT_BG).grid(row=row, column=0, columnspan=5, sticky="w", pady=(14, 4))
@@ -317,8 +326,10 @@ def show_form(record, index):
         answer_var = tk.StringVar(value=answers[number - 1])
         column = 2
         for choice in [["y", "Yes"], ["p", "Partly"], ["n", "No"]]:
+            # tristatevalue="none" stops tkinter from showing all three as half-selected
+            # while the question is still unanswered
             tk.Radiobutton(grid, text=choice[1], value=choice[0], variable=answer_var,
-                           font=BODY_FONT, bg=CONTENT_BG).grid(row=row, column=column, sticky="w", padx=6)
+                           tristatevalue="none", font=BODY_FONT, bg=CONTENT_BG).grid(row=row, column=column, sticky="w", padx=6)
             column = column + 1
         form["answers"].append(answer_var)
         row = row + 1
@@ -341,6 +352,13 @@ def show_form(record, index):
     else:
         make_button(buttons, "Save Changes", submit_form, primary=True).pack(side="left")
     make_button(buttons, "Cancel (Esc)", cancel_form).pack(side="left", padx=10)
+
+
+# Open the "Measure from Screenshot" window. Its "Use" buttons fill in this form.
+# For a new audit with AI on, the screenshot is also used for the AI review.
+def open_screenshot_tool():
+    use_for_ai = form["record"] is None and data["settings"]["ai_enabled"]
+    screenshot_tool.open_tool(root, form, use_for_ai)
 
 
 # Leave the form without saving.

@@ -7,6 +7,7 @@ import unittest
 import rules
 import checklist
 import validators
+import image_tools
 
 
 # Make a checklist list from a string of answers like "yyyyyyyypp".
@@ -124,6 +125,71 @@ class TestValidators(unittest.TestCase):
     def test_non_positive_numbers_rejected(self):
         for text in ["0", "-5", "abc", "", "nan", "inf"]:
             self.assertIsNone(validators.parse_positive_number(text), text)
+
+
+class TestImageTools(unittest.TestCase):
+
+    # Make a fake 40x30 picture: white background with black "letters" on
+    # rows 8 to 22 (15 rows) and a few grey blurry edge pixels around them.
+    def make_text_picture(self):
+        white = [255, 255, 255]
+        black = [0, 0, 0]
+        grey = [230, 230, 230]
+        rows = []
+        for y in range(30):
+            row = []
+            for x in range(40):
+                if 8 <= y <= 22 and x % 4 == 0:
+                    row.append(black)
+                elif (y == 7 or y == 23) and x % 4 == 0:
+                    row.append(grey)   # faint edge, should not count as ink
+                else:
+                    row.append(white)
+            rows.append(row)
+        return rows
+
+    def test_rgb_to_hex(self):
+        self.assertEqual(image_tools.rgb_to_hex([26, 77, 143]), "#1A4D8F")
+
+    def test_finds_background_and_text_color(self):
+        rows = self.make_text_picture()
+        pixels = []
+        for row in rows:
+            for pixel in row:
+                pixels.append(pixel)
+        colors = image_tools.find_background_and_text(pixels)
+        self.assertEqual(colors, ["#FFFFFF", "#000000"])
+
+    def test_one_color_area_has_no_text(self):
+        colors = image_tools.find_background_and_text([[255, 255, 255]] * 50)
+        self.assertEqual(colors, ["#FFFFFF", None])
+
+    def test_click_on_letter_edge_snaps_to_text_color(self):
+        # mostly white, a few solid #AAAAAA pixels, clicked on a lighter edge pixel
+        area = [[255, 255, 255]] * 40 + [[170, 170, 170]] * 3 + [[200, 200, 200]] * 6
+        self.assertEqual(image_tools.snap_to_text_color(area, [200, 200, 200]), "#AAAAAA")
+
+    def test_click_inside_thick_letter_keeps_exact_color(self):
+        # mostly black (inside a bold letter), some white around it
+        area = [[0, 0, 0]] * 40 + [[255, 255, 255]] * 9
+        self.assertEqual(image_tools.snap_to_text_color(area, [0, 0, 0]), "#000000")
+
+    def test_click_on_background_keeps_background(self):
+        area = [[255, 255, 255]] * 40 + [[0, 0, 0]] * 9
+        self.assertEqual(image_tools.snap_to_text_color(area, [255, 255, 255]), "#FFFFFF")
+
+    def test_ink_height_ignores_faint_edges(self):
+        rows = self.make_text_picture()
+        self.assertEqual(image_tools.ink_height(rows, "#FFFFFF", "#000000"), 15)
+
+    def test_font_size_estimate(self):
+        self.assertEqual(image_tools.estimate_font_size(15, 1.0), 16)
+        self.assertEqual(image_tools.estimate_font_size(30, 2.0), 16)   # 200% screen scale
+        self.assertEqual(image_tools.estimate_font_size(0, 1.0), 0)
+
+    def test_css_pixels_use_screen_scale(self):
+        self.assertEqual(image_tools.to_css_pixels(96, 2.0), 48)
+        self.assertEqual(image_tools.to_css_pixels(60, 1.25), 48)
 
 
 if __name__ == "__main__":
