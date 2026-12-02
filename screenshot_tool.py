@@ -458,9 +458,8 @@ def open_tool(root, form, use_for_ai):
     tool["message_label"] = tk.Label(panel, text="Start by opening a PNG screenshot.", font=SMALL_FONT,
                                      bg="#F8FAFC", fg="#1D4ED8", wraplength=310, justify="left", anchor="w")
     tool["message_label"].pack(fill="x", pady=(12, 0))
-    tk.Label(panel, text="Screen scale: use the Windows display scale (Settings > Display) from when "
-             "the screenshot was taken, so sizes are in real CSS px. Font size is an estimate "
-             "from the letter height.", font=SMALL_FONT, bg="#F8FAFC", fg="#475569",
+    tk.Label(panel, text="Screen scale = your Windows display scale (Settings > Display) when the "
+             "screenshot was taken. Font size is an estimate.", font=SMALL_FONT, bg="#F8FAFC", fg="#475569",
              wraplength=310, justify="left", anchor="w").pack(fill="x", pady=(8, 0))
 
     # the screenshot area with scrollbars
