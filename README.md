@@ -7,6 +7,36 @@ issues with fix suggestions, and saves everything in `audits.json`.
 
 Python 3 standard library only. No installs needed.
 
+## Screenshots
+
+**Add an audit.** Each color pair shows a live preview and its contrast ratio as you type.
+
+![Add audit form](screenshots/add_audit_form.png)
+
+**Audit results.** Passed checks are green, failed checks red, and every issue has a fix suggestion.
+
+![Audit details](screenshots/audit_details.png)
+
+**What changed.** Re-auditing a page compares it with its latest earlier audit.
+
+![What changed comments](screenshots/what_changed.png)
+
+**All audits**
+
+![All audits table](screenshots/all_audits.png)
+
+**Search** by page name, auditor, score band or issue keyword.
+
+![Search screen](screenshots/search.png)
+
+**Summary report**, which can be saved to a text file.
+
+![Summary report](screenshots/summary_report.png)
+
+**Settings**: tone mode (Professional, Light Roast, Full Roast) and the optional AI review.
+
+![Settings screen](screenshots/settings.png)
+
 ## How to run
 
 There are two versions. Both use the same `audits.json`, so audits added in
