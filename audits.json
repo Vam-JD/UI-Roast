@@ -1,0 +1,643 @@
+{
+  "settings": {
+    "tone": "light_roast",
+    "ai_enabled": false
+  },
+  "audits": [
+    {
+      "id": "A-0001",
+      "page_name": "Home",
+      "auditor": "Maria Santos",
+      "date": "2026-11-10",
+      "measurements": {
+        "color_pairs": [
+          {
+            "text": "#222222",
+            "background": "#FFFFFF"
+          },
+          {
+            "text": "#FFFFFF",
+            "background": "#1A4D8F"
+          }
+        ],
+        "font_size_px": 16,
+        "button": {
+          "width_px": 48,
+          "height_px": 48,
+          "touch": true
+        }
+      },
+      "rule_results": [
+        {
+          "rule": "contrast",
+          "pair": 1,
+          "text": "#222222",
+          "background": "#FFFFFF",
+          "value": 15.91,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "contrast",
+          "pair": 2,
+          "text": "#FFFFFF",
+          "background": "#1A4D8F",
+          "value": 8.39,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "font_size",
+          "value": 16,
+          "required": 16,
+          "passed": true
+        },
+        {
+          "rule": "button_size",
+          "value": "48x48",
+          "required": "44x44",
+          "touch": true,
+          "passed": true
+        }
+      ],
+      "checklist": [
+        {
+          "heuristic": 1,
+          "answer": "y"
+        },
+        {
+          "heuristic": 2,
+          "answer": "y"
+        },
+        {
+          "heuristic": 3,
+          "answer": "y"
+        },
+        {
+          "heuristic": 4,
+          "answer": "p"
+        },
+        {
+          "heuristic": 5,
+          "answer": "p"
+        },
+        {
+          "heuristic": 6,
+          "answer": "y"
+        },
+        {
+          "heuristic": 7,
+          "answer": "y"
+        },
+        {
+          "heuristic": 8,
+          "answer": "n"
+        },
+        {
+          "heuristic": 9,
+          "answer": "n"
+        },
+        {
+          "heuristic": 10,
+          "answer": "y"
+        }
+      ],
+      "ai_findings": [],
+      "comparison": null,
+      "score": 85,
+      "score_history": [
+        {
+          "date": "2026-11-10",
+          "score": 85
+        }
+      ]
+    },
+    {
+      "id": "A-0002",
+      "page_name": "About",
+      "auditor": "Paolo Reyes",
+      "date": "2026-11-14",
+      "measurements": {
+        "color_pairs": [
+          {
+            "text": "#333333",
+            "background": "#FAFAFA"
+          }
+        ],
+        "font_size_px": 14,
+        "button": {
+          "width_px": 120,
+          "height_px": 40,
+          "touch": false
+        }
+      },
+      "rule_results": [
+        {
+          "rule": "contrast",
+          "pair": 1,
+          "text": "#333333",
+          "background": "#FAFAFA",
+          "value": 12.1,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "font_size",
+          "value": 14,
+          "required": 16,
+          "passed": false
+        },
+        {
+          "rule": "button_size",
+          "value": "120x40",
+          "required": "24x24",
+          "touch": false,
+          "passed": true
+        }
+      ],
+      "checklist": [
+        {
+          "heuristic": 1,
+          "answer": "y"
+        },
+        {
+          "heuristic": 2,
+          "answer": "y"
+        },
+        {
+          "heuristic": 3,
+          "answer": "y"
+        },
+        {
+          "heuristic": 4,
+          "answer": "y"
+        },
+        {
+          "heuristic": 5,
+          "answer": "y"
+        },
+        {
+          "heuristic": 6,
+          "answer": "p"
+        },
+        {
+          "heuristic": 7,
+          "answer": "y"
+        },
+        {
+          "heuristic": 8,
+          "answer": "y"
+        },
+        {
+          "heuristic": 9,
+          "answer": "y"
+        },
+        {
+          "heuristic": 10,
+          "answer": "p"
+        }
+      ],
+      "ai_findings": [],
+      "comparison": null,
+      "score": 78,
+      "score_history": [
+        {
+          "date": "2026-11-14",
+          "score": 78
+        }
+      ]
+    },
+    {
+      "id": "A-0003",
+      "page_name": "Contact",
+      "auditor": "Andrea Lim",
+      "date": "2026-11-18",
+      "measurements": {
+        "color_pairs": [
+          {
+            "text": "#1F2937",
+            "background": "#FFFFFF"
+          },
+          {
+            "text": "#FFFFFF",
+            "background": "#2563EB"
+          }
+        ],
+        "font_size_px": 16,
+        "button": {
+          "width_px": 36,
+          "height_px": 36,
+          "touch": true
+        }
+      },
+      "rule_results": [
+        {
+          "rule": "contrast",
+          "pair": 1,
+          "text": "#1F2937",
+          "background": "#FFFFFF",
+          "value": 14.68,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "contrast",
+          "pair": 2,
+          "text": "#FFFFFF",
+          "background": "#2563EB",
+          "value": 5.17,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "font_size",
+          "value": 16,
+          "required": 16,
+          "passed": true
+        },
+        {
+          "rule": "button_size",
+          "value": "36x36",
+          "required": "44x44",
+          "touch": true,
+          "passed": false
+        }
+      ],
+      "checklist": [
+        {
+          "heuristic": 1,
+          "answer": "y"
+        },
+        {
+          "heuristic": 2,
+          "answer": "y"
+        },
+        {
+          "heuristic": 3,
+          "answer": "p"
+        },
+        {
+          "heuristic": 4,
+          "answer": "y"
+        },
+        {
+          "heuristic": 5,
+          "answer": "y"
+        },
+        {
+          "heuristic": 6,
+          "answer": "p"
+        },
+        {
+          "heuristic": 7,
+          "answer": "y"
+        },
+        {
+          "heuristic": 8,
+          "answer": "y"
+        },
+        {
+          "heuristic": 9,
+          "answer": "n"
+        },
+        {
+          "heuristic": 10,
+          "answer": "p"
+        }
+      ],
+      "ai_findings": [],
+      "comparison": null,
+      "score": 71,
+      "score_history": [
+        {
+          "date": "2026-11-18",
+          "score": 71
+        }
+      ]
+    },
+    {
+      "id": "A-0004",
+      "page_name": "Gallery",
+      "auditor": "Miguel Torres",
+      "date": "2026-11-22",
+      "measurements": {
+        "color_pairs": [
+          {
+            "text": "#999999",
+            "background": "#FFFFFF"
+          },
+          {
+            "text": "#FFFFFF",
+            "background": "#FFC0CB"
+          },
+          {
+            "text": "#000000",
+            "background": "#F5F5F5"
+          }
+        ],
+        "font_size_px": 16,
+        "button": {
+          "width_px": 48,
+          "height_px": 48,
+          "touch": true
+        }
+      },
+      "rule_results": [
+        {
+          "rule": "contrast",
+          "pair": 1,
+          "text": "#999999",
+          "background": "#FFFFFF",
+          "value": 2.85,
+          "required": 4.5,
+          "passed": false
+        },
+        {
+          "rule": "contrast",
+          "pair": 2,
+          "text": "#FFFFFF",
+          "background": "#FFC0CB",
+          "value": 1.54,
+          "required": 4.5,
+          "passed": false
+        },
+        {
+          "rule": "contrast",
+          "pair": 3,
+          "text": "#000000",
+          "background": "#F5F5F5",
+          "value": 19.26,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "font_size",
+          "value": 16,
+          "required": 16,
+          "passed": true
+        },
+        {
+          "rule": "button_size",
+          "value": "48x48",
+          "required": "44x44",
+          "touch": true,
+          "passed": true
+        }
+      ],
+      "checklist": [
+        {
+          "heuristic": 1,
+          "answer": "y"
+        },
+        {
+          "heuristic": 2,
+          "answer": "p"
+        },
+        {
+          "heuristic": 3,
+          "answer": "n"
+        },
+        {
+          "heuristic": 4,
+          "answer": "y"
+        },
+        {
+          "heuristic": 5,
+          "answer": "p"
+        },
+        {
+          "heuristic": 6,
+          "answer": "p"
+        },
+        {
+          "heuristic": 7,
+          "answer": "n"
+        },
+        {
+          "heuristic": 8,
+          "answer": "y"
+        },
+        {
+          "heuristic": 9,
+          "answer": "y"
+        },
+        {
+          "heuristic": 10,
+          "answer": "n"
+        }
+      ],
+      "ai_findings": [],
+      "comparison": null,
+      "score": 66,
+      "score_history": [
+        {
+          "date": "2026-11-22",
+          "score": 66
+        }
+      ]
+    },
+    {
+      "id": "A-0005",
+      "page_name": "Dashboard",
+      "auditor": "Andrea Lim",
+      "date": "2026-11-27",
+      "measurements": {
+        "color_pairs": [
+          {
+            "text": "#E5E7EB",
+            "background": "#111827"
+          },
+          {
+            "text": "#111827",
+            "background": "#FFFFFF"
+          }
+        ],
+        "font_size_px": 18,
+        "button": {
+          "width_px": 160,
+          "height_px": 44,
+          "touch": false
+        }
+      },
+      "rule_results": [
+        {
+          "rule": "contrast",
+          "pair": 1,
+          "text": "#E5E7EB",
+          "background": "#111827",
+          "value": 14.33,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "contrast",
+          "pair": 2,
+          "text": "#111827",
+          "background": "#FFFFFF",
+          "value": 17.74,
+          "required": 4.5,
+          "passed": true
+        },
+        {
+          "rule": "font_size",
+          "value": 18,
+          "required": 16,
+          "passed": true
+        },
+        {
+          "rule": "button_size",
+          "value": "160x44",
+          "required": "24x24",
+          "touch": false,
+          "passed": true
+        }
+      ],
+      "checklist": [
+        {
+          "heuristic": 1,
+          "answer": "y"
+        },
+        {
+          "heuristic": 2,
+          "answer": "y"
+        },
+        {
+          "heuristic": 3,
+          "answer": "y"
+        },
+        {
+          "heuristic": 4,
+          "answer": "y"
+        },
+        {
+          "heuristic": 5,
+          "answer": "y"
+        },
+        {
+          "heuristic": 6,
+          "answer": "p"
+        },
+        {
+          "heuristic": 7,
+          "answer": "p"
+        },
+        {
+          "heuristic": 8,
+          "answer": "y"
+        },
+        {
+          "heuristic": 9,
+          "answer": "y"
+        },
+        {
+          "heuristic": 10,
+          "answer": "n"
+        }
+      ],
+      "ai_findings": [],
+      "comparison": null,
+      "score": 90,
+      "score_history": [
+        {
+          "date": "2026-11-27",
+          "score": 90
+        }
+      ]
+    },
+    {
+      "id": "A-0006",
+      "page_name": "Login Page",
+      "auditor": "Juan Dela Cruz",
+      "date": "2026-12-03",
+      "measurements": {
+        "color_pairs": [
+          {
+            "text": "#777777",
+            "background": "#FFFFFF"
+          }
+        ],
+        "font_size_px": 14,
+        "button": {
+          "width_px": 48,
+          "height_px": 48,
+          "touch": true
+        }
+      },
+      "rule_results": [
+        {
+          "rule": "contrast",
+          "pair": 1,
+          "text": "#777777",
+          "background": "#FFFFFF",
+          "value": 4.48,
+          "required": 4.5,
+          "passed": false
+        },
+        {
+          "rule": "font_size",
+          "value": 14,
+          "required": 16,
+          "passed": false
+        },
+        {
+          "rule": "button_size",
+          "value": "48x48",
+          "required": "44x44",
+          "touch": true,
+          "passed": true
+        }
+      ],
+      "checklist": [
+        {
+          "heuristic": 1,
+          "answer": "y"
+        },
+        {
+          "heuristic": 2,
+          "answer": "p"
+        },
+        {
+          "heuristic": 3,
+          "answer": "y"
+        },
+        {
+          "heuristic": 4,
+          "answer": "y"
+        },
+        {
+          "heuristic": 5,
+          "answer": "y"
+        },
+        {
+          "heuristic": 6,
+          "answer": "y"
+        },
+        {
+          "heuristic": 7,
+          "answer": "y"
+        },
+        {
+          "heuristic": 8,
+          "answer": "y"
+        },
+        {
+          "heuristic": 9,
+          "answer": "p"
+        },
+        {
+          "heuristic": 10,
+          "answer": "y"
+        }
+      ],
+      "ai_findings": [],
+      "comparison": null,
+      "score": 62,
+      "score_history": [
+        {
+          "date": "2026-12-03",
+          "score": 62
+        }
+      ]
+    }
+  ]
+}
