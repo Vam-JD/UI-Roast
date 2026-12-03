@@ -73,6 +73,8 @@ python main.py
 ```
 
 (On some computers the command is `python3` or `py` instead of `python`.)
+You can also double-click `gui.py`. The app always keeps `audits.json` in its own folder,
+however it is started.
 
 In the console, type `cancel` at any prompt to go back to the menu without
 saving. In the window version, press Cancel or Esc.

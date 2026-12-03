@@ -4,6 +4,7 @@
 # This file has the main menu loop and all the screens.
 
 import copy
+import os
 
 import storage
 import validators
@@ -439,6 +440,9 @@ def summary_report(data):
             filename = "report.txt"
         if not filename.lower().endswith(".txt"):
             filename = filename + ".txt"
+        # a plain file name is saved in the app's folder, next to audits.json
+        if os.path.dirname(filename) == "":
+            filename = os.path.join(storage.APP_FOLDER, filename)
         if report.save_report(lines, filename):
             print("Report saved to " + filename + ".")
     pause()

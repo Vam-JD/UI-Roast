@@ -6,7 +6,11 @@ import json
 import os
 import datetime
 
-DATA_FILE = "audits.json"
+# The folder this program is in. audits.json is always kept here, so the app
+# finds its data no matter where it is started from (double-click, VS Code,
+# a terminal in another folder...).
+APP_FOLDER = os.path.dirname(os.path.abspath(__file__))
+DATA_FILE = os.path.join(APP_FOLDER, "audits.json")
 
 
 # Return a brand new, empty data dictionary with default settings.
