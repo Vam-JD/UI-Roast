@@ -4,18 +4,11 @@
 import checklist
 
 
-# Build the summary report as a list of text lines.
-def build_report(audits):
-    lines = []
-    lines.append("=" * 50)
-    lines.append("UI ROAST - SUMMARY REPORT")
-    lines.append("=" * 50)
-
+# Work out the report numbers. Returns a dictionary, or None if there are no audits.
+def summary_numbers(audits):
     if len(audits) == 0:
-        lines.append("No records found.")
-        return lines
+        return None
 
-    # totals, average, highest and lowest
     total_score = 0
     highest = audits[0]
     lowest = audits[0]
@@ -39,19 +32,6 @@ def build_report(audits):
             else:
                 issue_counts[title] = 1
 
-    average = total_score / len(audits)
-
-    lines.append("Total audits:   " + str(len(audits)))
-    lines.append("Average score:  " + format(average, ".1f"))
-    lines.append("Highest:        " + highest["page_name"] + " (" + str(highest["score"]) + ", " + highest["id"] + ")")
-    lines.append("Lowest:         " + lowest["page_name"] + " (" + str(lowest["score"]) + ", " + lowest["id"] + ")")
-    lines.append("")
-    lines.append("Audits per band:")
-    lines.append("  Good (80-100): " + str(band_counts["Good"]))
-    lines.append("  Fair (60-79):  " + str(band_counts["Fair"]))
-    lines.append("  Poor (0-59):   " + str(band_counts["Poor"]))
-    lines.append("")
-
     # find the most common issue (the first one wins a tie)
     most_common = ""
     most_count = 0
@@ -59,10 +39,47 @@ def build_report(audits):
         if issue_counts[title] > most_count:
             most_common = title
             most_count = issue_counts[title]
-    if most_count == 0:
+
+    return {
+        "total": len(audits),
+        "average": total_score / len(audits),
+        "highest": highest,
+        "lowest": lowest,
+        "bands": band_counts,
+        "most_common": most_common,
+        "most_common_count": most_count
+    }
+
+
+# Build the summary report as a list of text lines.
+def build_report(audits):
+    lines = []
+    lines.append("=" * 50)
+    lines.append("UI ROAST - SUMMARY REPORT")
+    lines.append("=" * 50)
+
+    numbers = summary_numbers(audits)
+    if numbers is None:
+        lines.append("No records found.")
+        return lines
+
+    highest = numbers["highest"]
+    lowest = numbers["lowest"]
+    lines.append("Total audits:   " + str(numbers["total"]))
+    lines.append("Average score:  " + format(numbers["average"], ".1f"))
+    lines.append("Highest:        " + highest["page_name"] + " (" + str(highest["score"]) + ", " + highest["id"] + ")")
+    lines.append("Lowest:         " + lowest["page_name"] + " (" + str(lowest["score"]) + ", " + lowest["id"] + ")")
+    lines.append("")
+    lines.append("Audits per band:")
+    lines.append("  Good (80-100): " + str(numbers["bands"]["Good"]))
+    lines.append("  Fair (60-79):  " + str(numbers["bands"]["Fair"]))
+    lines.append("  Poor (0-59):   " + str(numbers["bands"]["Poor"]))
+    lines.append("")
+    if numbers["most_common_count"] == 0:
         lines.append("Most common issue: none (no issues found)")
     else:
-        lines.append("Most common issue: " + most_common + " (found in " + str(most_count) + " audit(s))")
+        lines.append("Most common issue: " + numbers["most_common"] + " (found in "
+                     + str(numbers["most_common_count"]) + " audit(s))")
     lines.append("=" * 50)
     return lines
 

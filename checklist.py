@@ -3,28 +3,39 @@
 
 import tones
 
-# Each heuristic has a number, a short name, and a yes/partly/no question.
+# Each heuristic has a number, a short name, a yes/partly/no question,
+# and a plain-language hint of what to look for on the page.
 HEURISTICS = [
     {"number": 1, "name": "Visibility of system status",
-     "question": "Does the page show feedback for actions (loading, success, current page)?"},
+     "question": "Does the page show feedback for actions (loading, success, current page)?",
+     "hint": "Look for a loading spinner or message after clicking, a 'Saved!' or 'Sent!' message, the current page highlighted in the menu."},
     {"number": 2, "name": "Match with the real world",
-     "question": "Does the page use familiar words and icons instead of jargon?"},
+     "question": "Does the page use familiar words and icons instead of jargon?",
+     "hint": "Look for everyday words (not code words), icons people recognise (home, search, cart), steps in a natural order."},
     {"number": 3, "name": "User control and freedom",
-     "question": "Can users easily go back, cancel, or undo actions?"},
+     "question": "Can users easily go back, cancel, or undo actions?",
+     "hint": "Look for a Back or Cancel button, a way to undo, a logo or Home link that goes back to the start."},
     {"number": 4, "name": "Consistency and standards",
-     "question": "Are colors, buttons, and labels consistent across the page?"},
+     "question": "Are colors, buttons, and labels consistent across the page?",
+     "hint": "Look for the same button style, colors and fonts everywhere, links that look like links, menus in the same place."},
     {"number": 5, "name": "Error prevention",
-     "question": "Does the page prevent mistakes (e.g. form checks, confirmations)?"},
+     "question": "Does the page prevent mistakes (e.g. form checks, confirmations)?",
+     "hint": "Look for required fields marked, a check before submitting a form, 'Are you sure?' before deleting."},
     {"number": 6, "name": "Recognition rather than recall",
-     "question": "Are options and instructions visible so users do not need to remember them?"},
+     "question": "Are options and instructions visible so users do not need to remember them?",
+     "hint": "Look for visible menus and labels, placeholder or helper text in forms, no need to remember things from another page."},
     {"number": 7, "name": "Flexibility and efficiency of use",
-     "question": "Are there shortcuts for frequent users (search, quick links)?"},
+     "question": "Are there shortcuts for frequent users (search, quick links)?",
+     "hint": "Look for a search bar, quick links, keyboard shortcuts, or a way to skip steps for people who visit often."},
     {"number": 8, "name": "Aesthetic and minimalist design",
-     "question": "Is the page free of clutter and unnecessary content?"},
+     "question": "Is the page free of clutter and unnecessary content?",
+     "hint": "Look for enough white space, short text, no decorations or pop-ups that distract from the main task."},
     {"number": 9, "name": "Help users recover from errors",
-     "question": "Are error messages clear and do they explain how to fix the problem?"},
+     "question": "Are error messages clear and do they explain how to fix the problem?",
+     "hint": "Look for error messages in plain words that say what went wrong AND how to fix it (not just 'Error 400')."},
     {"number": 10, "name": "Help and documentation",
-     "question": "Is help (tooltips, FAQ, instructions) available when needed?"}
+     "question": "Is help (tooltips, FAQ, instructions) available when needed?",
+     "hint": "Look for tooltips, an FAQ or Help page, or short instructions near difficult parts."}
 ]
 
 ANSWER_POINTS = {"y": 1, "p": 0.5, "n": 0}

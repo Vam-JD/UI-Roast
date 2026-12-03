@@ -5,7 +5,7 @@
 #                      background color, contrast ratio and estimated font size
 #   2. Pick colors   - click a pixel to pick an exact color
 #   3. Measure button - drag a box around the main button to get its size
-# The results can be put straight into the audit form.
+# The "Use" buttons send the results back to the audit (through on_use).
 # Standard tkinter can only open PNG (and GIF) images, not JPG.
 
 import os
@@ -40,6 +40,9 @@ INSTRUCTIONS = {
 
 # Everything the tool window needs to remember (one dictionary, no classes).
 tool = {}
+
+# The last screenshot opened, so it opens again automatically next time.
+last_path = {"path": ""}
 
 
 # ---------------------------------------------------------------
@@ -207,7 +210,7 @@ def on_release(event):
 
     if tool["mode"].get() == "button":
         tool["button_px"] = [x2 - x1, y2 - y1]
-        show_message("Button measured. Press 'Use button size' to put it in the form.")
+        show_message("Button measured. Press 'Use button size' to send it to your audit.")
         refresh_results()
         return
 
@@ -271,12 +274,8 @@ def show_image():
     canvas.configure(scrollregion=(0, 0, tool["shown_image"].width(), tool["shown_image"].height()))
 
 
-# Ask for a PNG file and open it.
-def open_image():
-    path = filedialog.askopenfilename(parent=tool["window"], title="Choose a screenshot (PNG)",
-                                      filetypes=[("PNG images", "*.png"), ("GIF images", "*.gif")])
-    if not path:
-        return
+# Load a PNG file into the tool. Returns True if it worked.
+def load_image(path):
     try:
         image = tk.PhotoImage(file=path)
     except tk.TclError:
@@ -284,16 +283,25 @@ def open_image():
                              "This file could not be opened. Please use a PNG screenshot.\n"
                              "Tip: open a JPG in Paint and use 'Save as > PNG'.",
                              parent=tool["window"])
-        return
+        return False
     tool["image"] = image
     tool["path"] = path
+    last_path["path"] = path
     tool["file_label"].config(text=os.path.basename(path) + "  (" + str(image.width()) + " x "
                               + str(image.height()) + " px)")
     show_image()
-    show_message("Screenshot opened. Choose a tool and use the mouse on the picture.")
-    # also use this screenshot for the optional AI review, if that box is empty
-    if tool["use_for_ai"] and tool["form"]["screenshot"].get() == "":
-        tool["form"]["screenshot"].set(path)
+    show_message("Screenshot opened. Now use the mouse on the picture (step 2).")
+    # tell the audit which screenshot was used (for the optional AI review)
+    tool["on_use"]("screenshot", path)
+    return True
+
+
+# Ask for a PNG file and open it.
+def open_image():
+    path = filedialog.askopenfilename(parent=tool["window"], title="Choose a screenshot (PNG)",
+                                      filetypes=[("PNG images", "*.png"), ("GIF images", "*.gif")])
+    if path:
+        load_image(path)
 
 
 # Change the instructions when another tool is chosen.
@@ -316,9 +324,8 @@ def use_colors():
         show_message("Pick both a text color and a background color first.")
         return
     pair_number = int(tool["pair_box"].get())
-    tool["form"]["pairs"][pair_number - 1][0].set(tool["text_color"])
-    tool["form"]["pairs"][pair_number - 1][1].set(tool["background"])
-    show_message("Colors put into pair " + str(pair_number) + ".")
+    tool["on_use"]("colors", [pair_number, tool["text_color"], tool["background"]])
+    show_message("Sent to color pair " + str(pair_number) + " of your audit.")
 
 
 # Put the estimated font size into the form.
@@ -327,8 +334,8 @@ def use_font_size():
         show_message("Select a line of text first.")
         return
     font_size = image_tools.estimate_font_size(tool["ink_px"], current_scale())
-    tool["form"]["font"].set(str(font_size))
-    show_message("Font size " + str(font_size) + " px put into the form.")
+    tool["on_use"]("font", font_size)
+    show_message("Font size " + str(font_size) + " px sent to your audit.")
 
 
 # Put the measured button width and height into the form.
@@ -337,9 +344,10 @@ def use_button_size():
         show_message("Measure the button first.")
         return
     scale = current_scale()
-    tool["form"]["width"].set(str(image_tools.to_css_pixels(tool["button_px"][0], scale)))
-    tool["form"]["height"].set(str(image_tools.to_css_pixels(tool["button_px"][1], scale)))
-    show_message("Button size put into the form.")
+    width = image_tools.to_css_pixels(tool["button_px"][0], scale)
+    height = image_tools.to_css_pixels(tool["button_px"][1], scale)
+    tool["on_use"]("button", [width, height])
+    show_message("Button size sent to your audit.")
 
 
 # Close the tool window.
@@ -364,12 +372,13 @@ def panel_button(parent, text, command):
                      padx=10, pady=4, cursor="hand2")
 
 
-# Open the tool window. form is the audit form from gui.py (its variables
-# are filled in by the "Use" buttons). use_for_ai: also fill the AI screenshot box.
-def open_tool(root, form, use_for_ai):
+# Open the tool window.
+# on_use(kind, value) is called by the "Use" buttons, with kind "colors"
+# ([pair, text, background]), "font" (px), "button" ([width, height]) or
+# "screenshot" (the file path). start_mode is "text", "pick" or "button".
+def open_tool(root, on_use, start_mode):
     tool.clear()
-    tool["form"] = form
-    tool["use_for_ai"] = use_for_ai
+    tool["on_use"] = on_use
     tool["image"] = None
     tool["shown_image"] = None
     tool["path"] = ""
@@ -392,7 +401,7 @@ def open_tool(root, form, use_for_ai):
     # top bar: open file, scale and zoom
     top = tk.Frame(window, bg="#F8FAFC")
     top.pack(fill="x", padx=12, pady=8)
-    panel_button(top, "Open PNG Screenshot...", open_image).pack(side="left")
+    panel_button(top, "1. Open PNG Screenshot...", open_image).pack(side="left")
     tk.Button(top, text="Done", command=close_tool, font=BOLD_FONT, bg="#E2E8F0", relief="flat",
               padx=20, pady=4, cursor="hand2").pack(side="right", padx=(16, 0))
     tool["zoom_box"] = ttk.Combobox(top, values=ZOOM_CHOICES, state="readonly", width=6, font=BODY_FONT)
@@ -414,8 +423,8 @@ def open_tool(root, form, use_for_ai):
     panel.pack(side="right", fill="y", padx=12)
     panel.pack_propagate(False)
 
-    panel_heading(panel, "Tool")
-    tool["mode"] = tk.StringVar(value="text")
+    panel_heading(panel, "2. Choose a tool")
+    tool["mode"] = tk.StringVar(value=start_mode)
     tk.Radiobutton(panel, text="Select text (colors + font size)", value="text", variable=tool["mode"],
                    command=change_mode, font=BODY_FONT, bg="#F8FAFC").pack(anchor="w")
     tk.Radiobutton(panel, text="Pick colors (click)", value="pick", variable=tool["mode"],
@@ -444,7 +453,7 @@ def open_tool(root, form, use_for_ai):
     tool["button_label"] = tk.Label(panel, text="", font=BODY_FONT, bg="#F8FAFC", anchor="w")
     tool["button_label"].pack(fill="x")
 
-    panel_heading(panel, "Put into the audit form")
+    panel_heading(panel, "3. Send to your audit")
     row = tk.Frame(panel, bg="#F8FAFC")
     row.pack(fill="x", pady=3)
     panel_button(row, "Use colors", use_colors).pack(side="left")
@@ -455,7 +464,7 @@ def open_tool(root, form, use_for_ai):
     panel_button(panel, "Use font size", use_font_size).pack(anchor="w", pady=3)
     panel_button(panel, "Use button size", use_button_size).pack(anchor="w", pady=3)
 
-    tool["message_label"] = tk.Label(panel, text="Start by opening a PNG screenshot.", font=SMALL_FONT,
+    tool["message_label"] = tk.Label(panel, text="Step 1: open a PNG screenshot of your page (button at the top left).", font=SMALL_FONT,
                                      bg="#F8FAFC", fg="#1D4ED8", wraplength=310, justify="left", anchor="w")
     tool["message_label"].pack(fill="x", pady=(12, 0))
     tk.Label(panel, text="Screen scale = your Windows display scale (Settings > Display) when the "
@@ -483,3 +492,6 @@ def open_tool(root, form, use_for_ai):
     refresh_results()
     window.protocol("WM_DELETE_WINDOW", close_tool)
     window.grab_set()   # keep the focus on this window until Done
+    # open the last screenshot again so the user does not have to find it twice
+    if last_path["path"] != "" and os.path.exists(last_path["path"]):
+        load_image(last_path["path"])

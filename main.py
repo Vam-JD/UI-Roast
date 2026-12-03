@@ -103,6 +103,7 @@ def ask_checklist(old_checklist=None):
     for heuristic in checklist.HEURISTICS:
         number = heuristic["number"]
         print("\n" + str(number) + ". " + heuristic["name"])
+        print("   (" + heuristic["hint"] + ")")
         prompt = "   " + heuristic["question"] + " (y/p/n"
         if old_checklist is not None:
             current = old_checklist[number - 1]["answer"]

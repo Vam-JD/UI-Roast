@@ -9,40 +9,51 @@ Python 3 standard library only. No installs needed.
 
 ## Screenshots
 
-**Add an audit.** Each color pair shows a live preview and its contrast ratio as you type.
+**Home.** Explains what the app does in three steps, with one clear button to start.
 
-![Add audit form](screenshots/add_audit_form.png)
+![Home](screenshots/home.png)
 
-**Measure from a screenshot.** Open a PNG screenshot of your page, drag a box around a line
-of text to get its text color, background color, contrast ratio and estimated font size,
-click to pick exact colors, or drag around the main button to measure it. The "Use" buttons
-fill in the form.
+**Step-by-step audit.** A progress bar shows where you are. Back and Next stay in the same
+place on every step, and nothing is saved until the last step.
+
+![Step 1: About the page](screenshots/wizard_step1_page.png)
+
+**Each step explains itself**: why it matters, how to find the value, and a live PASS/FAIL as you type.
+
+![Step 2: Colors](screenshots/wizard_step2_colors.png)
+
+![Step 4: Button](screenshots/wizard_step4_button.png)
+
+**Checklist** with a "Look for..." hint under every question.
+
+![Step 5: Checklist](screenshots/wizard_step5_checklist.png)
+
+**Review and save.** See your score before saving and edit any part with one click.
+
+![Step 7: Review](screenshots/wizard_step7_review.png)
+
+**Measure from a screenshot.** Drag around text to get its colors, contrast and font size, click
+to pick colors, or drag around the button to measure it. "Use" sends the values to your audit.
 
 ![Measure from screenshot tool](screenshots/measure_tool.png)
 
-**Audit results.** Passed checks are green, failed checks red, and every issue has a fix suggestion.
+**Results.** A color-coded score, what changed since the last check, and what to fix.
 
-![Audit details](screenshots/audit_details.png)
+![Results](screenshots/results.png)
 
-**What changed.** Re-auditing a page compares it with its latest earlier audit.
+![What to fix](screenshots/results_fixes.png)
 
-![What changed comments](screenshots/what_changed.png)
+**All audits, Search, Summary report, Settings, Help**
 
-**All audits**
+![All audits](screenshots/all_audits.png)
 
-![All audits table](screenshots/all_audits.png)
-
-**Search** by page name, auditor, score band or issue keyword.
-
-![Search screen](screenshots/search.png)
-
-**Summary report**, which can be saved to a text file.
+![Search](screenshots/search.png)
 
 ![Summary report](screenshots/summary_report.png)
 
-**Settings**: tone mode (Professional, Light Roast, Full Roast) and the optional AI review.
+![Settings](screenshots/settings.png)
 
-![Settings screen](screenshots/settings.png)
+![Help](screenshots/help.png)
 
 ## How to run
 
@@ -70,7 +81,8 @@ saving. In the window version, press Cancel or Esc.
 
 1. Take a screenshot of your web page and save it as **PNG** (Windows: Win + Shift + S,
    then save; standard tkinter cannot open JPG, so re-save a JPG as PNG in Paint).
-2. In Add New Audit, press **Measure from Screenshot...** and open the PNG.
+2. In the Colors, Text size or Button step of a new audit, press **Measure on a screenshot...**
+   and open the PNG. The tool opens with the right tool already chosen and remembers the file.
 3. Set **Screen scale** to your Windows display scale (Settings > Display) when the
    screenshot was taken, e.g. 125%, so sizes are in real CSS pixels.
 4. Use the tools:
@@ -96,7 +108,10 @@ python -m unittest test_rules -v
 
 | File | What it does |
 |------|--------------|
-| gui.py | Window (GUI) version, built with tkinter |
+| gui.py | Window (GUI) version: main window, sidebar, Home, All audits, Search, Report, Settings, Help |
+| gui_wizard.py | GUI step-by-step audit (new audit, re-audit, edit) |
+| gui_results.py | GUI results page of one audit |
+| gui_common.py | GUI shared look, helpers and navigation |
 | screenshot_tool.py | "Measure from Screenshot" window (color picker, text and button measuring) |
 | image_tools.py | Pixel math for the screenshot tool (colors, letter height, font size) |
 | main.py | Console version: menu loop and all screens |

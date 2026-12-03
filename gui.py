@@ -2,138 +2,41 @@
 # UI Roast - window (GUI) version, built with tkinter (part of Python).
 # Run with:  python gui.py
 # It uses the same data file and the same checks as the console app (main.py).
+#
+# The window code is split into four files:
+#   gui.py         - main window, sidebar, Home, All Audits, Search, Report, Settings, Help
+#   gui_wizard.py  - the step-by-step audit (new audit, re-audit, edit)
+#   gui_results.py - the results page of one audit
+#   gui_common.py  - shared look, helpers and navigation
 
-import copy
 import tkinter as tk
 from tkinter import ttk
 from tkinter import messagebox
 from tkinter import filedialog
 
 import storage
-import validators
-import rules
 import checklist
 import tones
 import ai_review
 import report
 import audit_tools
-import screenshot_tool
+import gui_common
+import gui_wizard
+import gui_results
 
-# ---------------------------------------------------------------
-# Look and feel (12 pt is about 16 px, our own font-size rule!)
-# ---------------------------------------------------------------
-BODY_FONT = ("Segoe UI", 12)
-BOLD_FONT = ("Segoe UI", 12, "bold")
-TITLE_FONT = ("Segoe UI", 18, "bold")
-MONO_FONT = ("Consolas", 11)
-SIDEBAR_BG = "#1E293B"      # dark navy, white text on it is 14:1 contrast
-SIDEBAR_HOVER = "#334155"
-CONTENT_BG = "#F8FAFC"
-ACCENT = "#1D4ED8"           # blue, white text on it is 6.7:1 contrast
-PASS_COLOR = "#15803D"
-FAIL_COLOR = "#B91C1C"
-
-# ---------------------------------------------------------------
-# Global state (kept simple: one data dictionary and a few widgets)
-# ---------------------------------------------------------------
-data = None          # everything loaded from audits.json
-root = None          # the main window
-content = None       # the right-hand area where each screen is drawn
-title_label = None   # the big title at the top of the content area
-status_label = None  # the status bar at the bottom
-form = {}            # the variables of the add/update form
+app = gui_common.app
 
 
 # ---------------------------------------------------------------
-# Small helpers
+# Shared pieces for the list screens
 # ---------------------------------------------------------------
 
-# Save the data file and refresh the status bar. Shows an error if saving fails.
-def save():
-    if not storage.save_data(data):
-        messagebox.showerror("Save failed", "Could not save to " + storage.DATA_FILE + ".")
-    update_status()
-
-
-# Show "Records loaded: N", the tone and AI status at the bottom.
-def update_status():
-    if data["settings"]["ai_enabled"]:
-        ai_text = "ON"
-    else:
-        ai_text = "OFF"
-    status_label.config(text="  Records loaded: " + str(len(data["audits"]))
-                        + "     Tone: " + tones.tone_name(data["settings"]["tone"])
-                        + "     AI review: " + ai_text)
-
-
-# Remove the current screen and show a new title.
-def clear_content(title):
-    root.unbind_all("<MouseWheel>")
-    root.unbind("<Escape>")
-    for widget in content.winfo_children():
-        widget.destroy()
-    title_label.config(text=title)
-
-
-# Make a scrollable area inside parent. Returns the inner frame to put widgets in.
-def make_scroll_area(parent):
-    canvas = tk.Canvas(parent, bg=CONTENT_BG, highlightthickness=0)
-    scrollbar = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
-    inner = tk.Frame(canvas, bg=CONTENT_BG)
-    inner.bind("<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
-    canvas.create_window((0, 0), window=inner, anchor="nw")
-    canvas.configure(yscrollcommand=scrollbar.set)
-    canvas.pack(side="left", fill="both", expand=True)
-    scrollbar.pack(side="right", fill="y")
-    # scroll with the mouse wheel
-    root.bind_all("<MouseWheel>", lambda event: canvas.yview_scroll(int(-event.delta / 120), "units"))
-    return inner
-
-
-# Make a read-only text box with a scrollbar and fill it with lines.
-# Lines with [PASS] are green, [FAIL] red, and lines ending with ":" bold.
-def make_text_box(parent, lines):
-    frame = tk.Frame(parent, bg=CONTENT_BG)
-    frame.pack(fill="both", expand=True)
-    text = tk.Text(frame, font=MONO_FONT, wrap="word", padx=12, pady=10, relief="solid", borderwidth=1)
-    scrollbar = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=scrollbar.set)
-    text.tag_configure("pass", foreground=PASS_COLOR)
-    text.tag_configure("fail", foreground=FAIL_COLOR)
-    text.tag_configure("heading", font=("Consolas", 11, "bold"))
-    for line in lines:
-        tag = ""
-        if "[PASS]" in line:
-            tag = "pass"
-        elif "[FAIL]" in line:
-            tag = "fail"
-        elif line.endswith(":") and not line.startswith(" "):
-            tag = "heading"
-        text.insert("end", line + "\n", tag)
-    text.configure(state="disabled")
-    text.pack(side="left", fill="both", expand=True)
-    scrollbar.pack(side="right", fill="y")
-    return text
-
-
-# Make a normal button for the content area.
-def make_button(parent, text, command, primary=False):
-    if primary:
-        button = tk.Button(parent, text=text, command=command, font=BOLD_FONT, bg=ACCENT, fg="white",
-                           activebackground="#1E40AF", activeforeground="white",
-                           relief="flat", padx=16, pady=6, cursor="hand2")
-    else:
-        button = tk.Button(parent, text=text, command=command, font=BODY_FONT, bg="#E2E8F0",
-                           fg="#0F172A", relief="flat", padx=16, pady=6, cursor="hand2")
-    return button
-
-
-# Make a table (Treeview) of audits. Each row's id is the audit's index in data["audits"].
+# Make a table of audits. Each row's id is the audit's position in data["audits"].
 def make_audit_table(parent, audits_with_index):
     columns = ["id", "page", "auditor", "score", "band", "issues", "date"]
-    headings = ["ID", "Page", "Auditor", "Score", "Band", "Issues", "Date"]
-    widths = [80, 200, 180, 70, 70, 70, 110]
-    frame = tk.Frame(parent, bg=CONTENT_BG)
+    headings = ["ID", "Page", "Auditor", "Score", "Band", "To fix", "Date"]
+    widths = [80, 210, 190, 70, 70, 70, 110]
+    frame = tk.Frame(parent, bg=gui_common.PAGE_BG)
     frame.pack(fill="both", expand=True)
     table = ttk.Treeview(frame, columns=columns, show="headings", selectmode="browse")
     for i in range(len(columns)):
@@ -153,431 +56,167 @@ def make_audit_table(parent, audits_with_index):
     table.configure(yscrollcommand=scrollbar.set)
     table.pack(side="left", fill="both", expand=True)
     scrollbar.pack(side="right", fill="y")
+    # double-click or Enter opens the results
+    table.bind("<Double-1>", lambda event: open_selected(table, "details"))
+    table.bind("<Return>", lambda event: open_selected(table, "details"))
     return table
 
 
-# Return the selected audit index from a table, or None (with a message).
-def selected_index(table):
+# Open the selected audit on a screen ("details", "edit" or "reaudit").
+def open_selected(table, screen):
     selection = table.selection()
     if len(selection) == 0:
-        messagebox.showinfo("Pick an audit", "Please click an audit in the table first.")
-        return None
-    return int(selection[0])
+        messagebox.showinfo("Choose an audit", "First click an audit in the table, then press the button.")
+        return
+    gui_common.go(screen, int(selection[0]))
+
+
+# Delete the selected audit after asking.
+def delete_selected(table):
+    selection = table.selection()
+    if len(selection) == 0:
+        messagebox.showinfo("Choose an audit", "First click an audit in the table, then press Delete.")
+        return
+    gui_results.delete_audit(int(selection[0]))
+
+
+# Buttons under a table: Open, Re-audit, Edit, Delete.
+def table_buttons(parent, table):
+    buttons = tk.Frame(parent, bg=gui_common.PAGE_BG)
+    buttons.pack(fill="x", pady=10)
+    gui_common.make_button(buttons, "Open results", lambda: open_selected(table, "details"),
+                           "primary").pack(side="left")
+    gui_common.make_button(buttons, "Re-audit after fixing", lambda: open_selected(table, "reaudit")).pack(
+        side="left", padx=8)
+    gui_common.make_button(buttons, "Edit (fix a typo)", lambda: open_selected(table, "edit")).pack(side="left")
+    gui_common.make_button(buttons, "Delete", lambda: delete_selected(table), "danger").pack(side="right")
 
 
 # A list of [index, audit] pairs for all audits.
 def all_audits_with_index():
     result = []
-    for i in range(len(data["audits"])):
-        result.append([i, data["audits"][i]])
+    for i in range(len(app["data"]["audits"])):
+        result.append([i, app["data"]["audits"][i]])
     return result
 
 
 # ---------------------------------------------------------------
-# Add / Update form
+# Home
 # ---------------------------------------------------------------
 
-# Refresh the "Aa Sample" previews and live contrast ratio of every color pair.
-# (tkinter passes three values to this function; we do not need them.)
-def update_color_previews(name, index, mode):
-    for i in range(3):
-        text_color = form["pairs"][i][0].get().strip()
-        background = form["pairs"][i][1].get().strip()
-        preview = form["previews"][i]
-        ratio_label = form["ratio_labels"][i]
-        if validators.is_valid_hex(text_color) and validators.is_valid_hex(background):
-            preview.config(fg=text_color, bg=background)
-            ratio = rules.contrast_ratio(text_color, background)
-            if ratio >= rules.CONTRAST_REQUIRED:
-                ratio_label.config(text=format(ratio, ".2f") + ":1  PASS", fg=PASS_COLOR)
-            else:
-                ratio_label.config(text=format(ratio, ".2f") + ":1  FAIL", fg=FAIL_COLOR)
-        else:
-            preview.config(fg="#475569", bg="#E2E8F0")
-            ratio_label.config(text="", fg="#475569")
-
-
-# Add one labelled entry row to the form grid. Returns the StringVar.
-def add_entry_row(parent, row, label, hint, value=""):
-    tk.Label(parent, text=label, font=BOLD_FONT, bg=CONTENT_BG).grid(row=row, column=0, sticky="w", pady=4)
-    variable = tk.StringVar(value=value)
-    tk.Entry(parent, textvariable=variable, font=BODY_FONT, width=28).grid(row=row, column=1, sticky="w", pady=4)
-    tk.Label(parent, text=hint, font=BODY_FONT, fg="#475569", bg=CONTENT_BG).grid(
-        row=row, column=2, columnspan=3, sticky="w", padx=8)
-    return variable
-
-
-# Let the user choose a screenshot file with a file dialog.
-def browse_screenshot():
-    path = filedialog.askopenfilename(title="Choose a screenshot",
-                                      filetypes=[("Images", "*.png *.jpg *.jpeg")])
-    if path:
-        form["screenshot"].set(path)
-
-
-# Draw the add/update form. record is None for a new audit.
-def show_form(record, index):
-    if record is None:
-        clear_content("Add New Audit")
-    else:
-        clear_content("Update Audit " + record["id"])
-    root.bind("<Escape>", lambda event: cancel_form())
-
-    inner = make_scroll_area(content)
-    grid = tk.Frame(inner, bg=CONTENT_BG)
-    grid.pack(fill="x", padx=4, pady=4)
-
-    # starting values (empty for a new audit)
-    page = ""
-    auditor = ""
-    pairs = []
-    font_size = ""
-    width = ""
-    height = ""
-    touch = False
-    answers = ["", "", "", "", "", "", "", "", "", ""]
-    if record is not None:
-        page = record["page_name"]
-        auditor = record["auditor"]
-        pairs = record["measurements"]["color_pairs"]
-        font_size = str(record["measurements"]["font_size_px"])
-        width = str(record["measurements"]["button"]["width_px"])
-        height = str(record["measurements"]["button"]["height_px"])
-        touch = record["measurements"]["button"]["touch"]
-        for item in record["checklist"]:
-            answers[item["heuristic"] - 1] = item["answer"]
-
-    form.clear()
-    form["record"] = record
-    form["index"] = index
-
-    row = 0
-    form["page"] = add_entry_row(grid, row, "Page name", "text, e.g. Home", page)
-    row = row + 1
-    form["auditor"] = add_entry_row(grid, row, "Auditor name", "text, e.g. Juan Dela Cruz", auditor)
-    row = row + 1
-
-    # optional: measure the colors and sizes on a screenshot instead of typing them
-    measure_row = tk.Frame(grid, bg="#E0E7FF", padx=10, pady=8)
-    measure_row.grid(row=row, column=0, columnspan=5, sticky="we", pady=(14, 0))
-    make_button(measure_row, "Measure from Screenshot...", open_screenshot_tool, primary=True).pack(side="left")
-    tk.Label(measure_row, text="Pick colors, font size and button size from a PNG screenshot.",
-             font=BODY_FONT, bg="#E0E7FF", fg="#1E1B4B").pack(side="left", padx=10)
-    row = row + 1
-
-    # color pairs with a live preview and contrast ratio
-    tk.Label(grid, text="Color pairs (hex #RRGGBB). Pair 1 is required, pairs 2-3 are optional.",
-             font=BOLD_FONT, bg=CONTENT_BG).grid(row=row, column=0, columnspan=5, sticky="w", pady=(14, 4))
-    row = row + 1
-    form["pairs"] = []
-    form["previews"] = []
-    form["ratio_labels"] = []
-    for i in range(3):
-        text_value = ""
-        background_value = ""
-        if i < len(pairs):
-            text_value = pairs[i]["text"]
-            background_value = pairs[i]["background"]
-        tk.Label(grid, text="  Pair " + str(i + 1), font=BODY_FONT, bg=CONTENT_BG).grid(row=row, column=0, sticky="w")
-        pair_frame = tk.Frame(grid, bg=CONTENT_BG)
-        pair_frame.grid(row=row, column=1, columnspan=4, sticky="w", pady=3)
-        text_var = tk.StringVar(value=text_value)
-        background_var = tk.StringVar(value=background_value)
-        tk.Label(pair_frame, text="Text", font=BODY_FONT, bg=CONTENT_BG).pack(side="left")
-        tk.Entry(pair_frame, textvariable=text_var, font=BODY_FONT, width=9).pack(side="left", padx=(4, 12))
-        tk.Label(pair_frame, text="Background", font=BODY_FONT, bg=CONTENT_BG).pack(side="left")
-        tk.Entry(pair_frame, textvariable=background_var, font=BODY_FONT, width=9).pack(side="left", padx=(4, 12))
-        preview = tk.Label(pair_frame, text=" Aa Sample ", font=BOLD_FONT, width=11, relief="solid", borderwidth=1)
-        preview.pack(side="left", padx=4)
-        ratio_label = tk.Label(pair_frame, text="", font=BOLD_FONT, bg=CONTENT_BG, width=14, anchor="w")
-        ratio_label.pack(side="left", padx=6)
-        text_var.trace_add("write", update_color_previews)
-        background_var.trace_add("write", update_color_previews)
-        form["pairs"].append([text_var, background_var])
-        form["previews"].append(preview)
-        form["ratio_labels"].append(ratio_label)
-        row = row + 1
-    update_color_previews("", "", "")
-
-    tk.Label(grid, text="Sizes", font=BOLD_FONT, bg=CONTENT_BG).grid(row=row, column=0, sticky="w", pady=(14, 4))
-    row = row + 1
-    form["font"] = add_entry_row(grid, row, "  Body font size", "px, number, e.g. 16 (16 or more passes)", font_size)
-    row = row + 1
-    form["width"] = add_entry_row(grid, row, "  Button width", "px, number, e.g. 48", width)
-    row = row + 1
-    form["height"] = add_entry_row(grid, row, "  Button height", "px, number, e.g. 48", height)
-    row = row + 1
-    form["touch"] = tk.BooleanVar(value=touch)
-    tk.Checkbutton(grid, text="This is a touch (mobile) screen  (buttons need 44x44 px, otherwise 24x24 px)",
-                   variable=form["touch"], font=BODY_FONT, bg=CONTENT_BG).grid(
-        row=row, column=0, columnspan=5, sticky="w", pady=4)
-    row = row + 1
-
-    # the 10 Nielsen questions with yes / partly / no buttons
-    tk.Label(grid, text="Nielsen heuristics checklist", font=BOLD_FONT, bg=CONTENT_BG).grid(
-        row=row, column=0, columnspan=5, sticky="w", pady=(14, 4))
-    row = row + 1
-    form["answers"] = []
-    for heuristic in checklist.HEURISTICS:
-        number = heuristic["number"]
-        question = tk.Label(grid, text=str(number) + ". " + heuristic["name"] + "\n     " + heuristic["question"],
-                            font=BODY_FONT, bg=CONTENT_BG, justify="left", anchor="w")
-        question.grid(row=row, column=0, columnspan=2, sticky="w", pady=4)
-        answer_var = tk.StringVar(value=answers[number - 1])
-        column = 2
-        for choice in [["y", "Yes"], ["p", "Partly"], ["n", "No"]]:
-            # tristatevalue="none" stops tkinter from showing all three as half-selected
-            # while the question is still unanswered
-            tk.Radiobutton(grid, text=choice[1], value=choice[0], variable=answer_var,
-                           tristatevalue="none", font=BODY_FONT, bg=CONTENT_BG).grid(row=row, column=column, sticky="w", padx=6)
-            column = column + 1
-        form["answers"].append(answer_var)
-        row = row + 1
-
-    # optional screenshot, only for a new audit and only if AI is ON
-    form["screenshot"] = tk.StringVar(value="")
-    if record is None and data["settings"]["ai_enabled"]:
-        tk.Label(grid, text="Screenshot for AI review (optional, png/jpg/jpeg, max 4 MB)",
-                 font=BOLD_FONT, bg=CONTENT_BG).grid(row=row, column=0, columnspan=5, sticky="w", pady=(14, 4))
-        row = row + 1
-        tk.Entry(grid, textvariable=form["screenshot"], font=BODY_FONT, width=50).grid(
-            row=row, column=0, columnspan=2, sticky="w")
-        make_button(grid, "Browse...", browse_screenshot).grid(row=row, column=2, sticky="w", padx=6)
-        row = row + 1
-
-    buttons = tk.Frame(grid, bg=CONTENT_BG)
-    buttons.grid(row=row, column=0, columnspan=5, sticky="w", pady=20)
-    if record is None:
-        make_button(buttons, "Check and Save Audit", submit_form, primary=True).pack(side="left")
-    else:
-        make_button(buttons, "Save Changes", submit_form, primary=True).pack(side="left")
-    make_button(buttons, "Cancel (Esc)", cancel_form).pack(side="left", padx=10)
-
-
-# Open the "Measure from Screenshot" window. Its "Use" buttons fill in this form.
-# For a new audit with AI on, the screenshot is also used for the AI review.
-def open_screenshot_tool():
-    use_for_ai = form["record"] is None and data["settings"]["ai_enabled"]
-    screenshot_tool.open_tool(root, form, use_for_ai)
-
-
-# Leave the form without saving.
-def cancel_form():
-    if form.get("record") is None:
-        show_home()
-    else:
-        show_display_all()
-
-
-# Read and validate every field of the form.
-# Returns (values, errors). values is None if there are errors.
-def read_form():
-    errors = []
-    page = form["page"].get().strip()
-    auditor = form["auditor"].get().strip()
-    if page == "":
-        errors.append("Page name cannot be empty.")
-    if auditor == "":
-        errors.append("Auditor name cannot be empty.")
-
-    pairs = []
-    for i in range(3):
-        text_color = form["pairs"][i][0].get().strip()
-        background = form["pairs"][i][1].get().strip()
-        name = "Color pair " + str(i + 1)
-        if text_color == "" and background == "":
-            if i == 0:
-                errors.append("Color pair 1 is required (e.g. #333333 on #FFFFFF).")
-            continue
-        if not validators.is_valid_hex(text_color):
-            errors.append(name + ": text color must be #RRGGBB, e.g. #333333.")
-        if not validators.is_valid_hex(background):
-            errors.append(name + ": background must be #RRGGBB, e.g. #FFFFFF.")
-        if validators.is_valid_hex(text_color) and validators.is_valid_hex(background):
-            pairs.append({"text": text_color.upper(), "background": background.upper()})
-
-    font_size = validators.parse_positive_number(form["font"].get().strip())
-    width = validators.parse_positive_number(form["width"].get().strip())
-    height = validators.parse_positive_number(form["height"].get().strip())
-    if font_size is None:
-        errors.append("Body font size must be a number greater than 0, e.g. 16.")
-    if width is None:
-        errors.append("Button width must be a number greater than 0, e.g. 48.")
-    if height is None:
-        errors.append("Button height must be a number greater than 0, e.g. 48.")
-
-    answers = []
-    missing = []
-    for i in range(10):
-        answer = form["answers"][i].get()
-        if answer == "":
-            missing.append(str(i + 1))
-        answers.append({"heuristic": i + 1, "answer": answer})
-    if len(missing) > 0:
-        errors.append("Please answer checklist question(s): " + ", ".join(missing) + ".")
-
-    if len(errors) > 0:
-        return None, errors
-
-    values = {
-        "page_name": page,
-        "auditor": auditor,
-        "color_pairs": pairs,
-        "font_size": font_size,
-        "button": {"width_px": width, "height_px": height, "touch": form["touch"].get()},
-        "checklist": answers,
-        "screenshot": form["screenshot"].get().strip()
-    }
-    return values, []
-
-
-# Validate the form, then create a new audit or update the existing one.
-def submit_form():
-    values, errors = read_form()
-    if values is None:
-        messagebox.showerror("Please fix these fields", "\n".join(errors))
-        return
-
-    tone = data["settings"]["tone"]
-    if form["record"] is None:
-        # NEW AUDIT (compares with the latest earlier audit of the same page)
-        record = audit_tools.new_record(data["audits"], values["page_name"], values["auditor"],
-                                        values["color_pairs"], values["font_size"],
-                                        values["button"], values["checklist"])
-        audit_tools.add_comparison(data["audits"], record, tone)
-        if values["screenshot"] != "":
-            status_label.config(text="  Asking the AI to review the screenshot (up to 30 seconds)...")
-            root.config(cursor="watch")
-            root.update()
-            audit_tools.add_ai_review(record, values["screenshot"])
-            root.config(cursor="")
-            if len(ai_review.messages) > 0:
-                messagebox.showinfo("AI review", "\n".join(ai_review.messages))
-        data["audits"].append(record)
-        save()
-        show_details(len(data["audits"]) - 1)
-    else:
-        # UPDATE: edit the record in place, re-check and re-score it
-        index = form["index"]
-        original = data["audits"][index]
-        edited = copy.deepcopy(original)
-        edited["page_name"] = values["page_name"]
-        edited["auditor"] = values["auditor"]
-        edited["measurements"]["color_pairs"] = values["color_pairs"]
-        edited["measurements"]["font_size_px"] = values["font_size"]
-        edited["measurements"]["button"] = values["button"]
-        edited["checklist"] = values["checklist"]
-        old_score = audit_tools.finish_update(original, edited)
-        data["audits"][index] = edited
-        save()
-        messagebox.showinfo("Audit updated", "Score changed from " + str(old_score)
-                            + " to " + str(edited["score"]) + ".")
-        show_details(index)
-
-
-# ---------------------------------------------------------------
-# Screens
-# ---------------------------------------------------------------
-
-# Home screen: a short welcome.
+# Home: what the app does, how it works in 3 steps, and a big Start button.
 def show_home():
-    clear_content("Welcome to UI Roast")
-    lines = [
-        "UI Roast checks a web page against HCI guidelines, scores it out of 100,",
-        "lists issues with fix suggestions, and saves every audit.",
-        "",
-        "Start with 'Add New Audit' on the left, or open 'All Audits' to see saved ones.",
-        "",
-        "Records loaded: " + str(len(data["audits"])),
-        "Tone mode: " + tones.tone_name(data["settings"]["tone"])
+    gui_common.clear_content("Is your web page easy to use?",
+                             "UI Roast checks a web page against HCI guidelines and tells you exactly what to fix.",
+                             "home")
+    body = gui_common.make_scroll_area(app["content"])
+
+    tk.Label(body, text="How it works", font=gui_common.SECTION_FONT, bg=gui_common.PAGE_BG,
+             anchor="w").pack(fill="x", pady=(0, 4))
+    steps = tk.Frame(body, bg=gui_common.PAGE_BG)
+    steps.pack(fill="x")
+    how = [
+        ["1", "Measure the page", "Colors, text size and button size. Type them, or measure them "
+                                  "on a screenshot with the mouse."],
+        ["2", "Answer 10 questions", "Short Yes / Partly / No questions about how easy the page is "
+                                     "to use, with hints on what to look for."],
+        ["3", "Get your score", "A score out of 100 and a list of what to fix. Check the page "
+                                "again later to see what improved."]
     ]
-    for line in lines:
-        tk.Label(content, text=line, font=BODY_FONT, bg=CONTENT_BG, anchor="w").pack(fill="x")
-    make_button(content, "Add New Audit", lambda: show_form(None, None), primary=True).pack(anchor="w", pady=16)
+    for item in how:
+        outer = tk.Frame(steps, bg=gui_common.BORDER, padx=1, pady=1)
+        outer.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        card = tk.Frame(outer, bg=gui_common.CARD_BG, padx=14, pady=12)
+        card.pack(fill="both", expand=True)
+        tk.Label(card, text=item[0], font=("Segoe UI", 18, "bold"), bg=gui_common.ACCENT, fg="white",
+                 width=2).pack(anchor="w")
+        tk.Label(card, text=item[1], font=gui_common.BOLD_FONT, bg=gui_common.CARD_BG, anchor="w").pack(
+            fill="x", pady=(8, 2))
+        tk.Label(card, text=item[2], font=gui_common.SMALL_FONT, bg=gui_common.CARD_BG, fg=gui_common.MUTED,
+                 anchor="w", justify="left", wraplength=240).pack(fill="x")
+
+    start = tk.Frame(body, bg=gui_common.PAGE_BG)
+    start.pack(fill="x", pady=18)
+    tk.Button(start, text="Start a new audit  >", command=lambda: navigate("new"), font=("Segoe UI", 14, "bold"),
+              bg=gui_common.ACCENT, fg="white", activebackground=gui_common.ACCENT_DARK,
+              activeforeground="white", relief="flat", padx=26, pady=10, cursor="hand2").pack(side="left")
+    tk.Label(start, text="Takes about 5 minutes. Nothing is saved until the last step.",
+             font=gui_common.SMALL_FONT, bg=gui_common.PAGE_BG, fg=gui_common.MUTED).pack(side="left", padx=14)
+
+    audits = app["data"]["audits"]
+    if len(audits) > 0:
+        tk.Label(body, text="Recent audits", font=gui_common.SECTION_FONT, bg=gui_common.PAGE_BG,
+                 anchor="w").pack(fill="x", pady=(8, 4))
+        recent = []
+        for i in range(len(audits) - 1, -1, -1):
+            if len(recent) < 3:
+                recent.append(i)
+        for index in recent:
+            audit = audits[index]
+            card = gui_common.make_card(body, 10)
+            band = checklist.get_band(audit["score"])
+            gui_common.badge(card, str(audit["score"]) + " " + band, gui_common.BAND_COLORS[band]).pack(side="left")
+            tk.Label(card, text="  " + audit["page_name"] + "   (" + audit["id"] + ", " + audit["date"] + ")",
+                     font=gui_common.BODY_FONT, bg=gui_common.CARD_BG).pack(side="left")
+            # default argument keeps the right audit for each button
+            gui_common.make_button(card, "Open results",
+                                   lambda number=index: gui_common.go("details", number)).pack(side="right")
+        gui_common.make_button(body, "See all " + str(len(audits)) + " audits",
+                               lambda: navigate("list")).pack(anchor="w", pady=6)
 
 
-# All audits in a table with View / Update / Delete buttons.
+# ---------------------------------------------------------------
+# All audits
+# ---------------------------------------------------------------
+
 def show_display_all():
-    clear_content("All Audits")
-    if len(data["audits"]) == 0:
-        tk.Label(content, text="No records found.", font=BODY_FONT, bg=CONTENT_BG).pack(anchor="w")
+    gui_common.clear_content("All audits", "Click an audit, then choose a button below. "
+                             "Double-click to open its results.", "list")
+    content = app["content"]
+    if len(app["data"]["audits"]) == 0:
+        card = gui_common.make_card(content)
+        gui_common.paragraph(card, "No records found. You have not audited any pages yet.")
+        gui_common.make_button(card, "Start a new audit", lambda: navigate("new"), "primary").pack(
+            anchor="w", pady=(10, 0))
         return
-    tk.Label(content, text="Double-click an audit to see its full details.", font=BODY_FONT,
-             bg=CONTENT_BG, fg="#475569").pack(anchor="w", pady=(0, 6))
     table = make_audit_table(content, all_audits_with_index())
-    table.bind("<Double-1>", lambda event: view_selected(table))
-
-    buttons = tk.Frame(content, bg=CONTENT_BG)
-    buttons.pack(anchor="w", pady=10)
-    make_button(buttons, "View Details", lambda: view_selected(table), primary=True).pack(side="left")
-    make_button(buttons, "Update", lambda: update_selected(table)).pack(side="left", padx=8)
-    make_button(buttons, "Delete", lambda: delete_selected(table)).pack(side="left")
+    table_buttons(content, table)
+    gui_common.paragraph(content, "Re-audit: check the page again after fixing it (a new audit is made "
+                         "and compared with this one).   Edit: correct a mistake in this audit.",
+                         color=gui_common.MUTED, font=gui_common.SMALL_FONT)
 
 
-# Open the details of the selected audit.
-def view_selected(table):
-    index = selected_index(table)
-    if index is not None:
-        show_details(index)
+# ---------------------------------------------------------------
+# Search
+# ---------------------------------------------------------------
+
+SEARCH_HINTS = {
+    "Page name": "Type part of a page name, e.g. login",
+    "Auditor": "Type part of a person's name, e.g. juan",
+    "Score band": "Type Good, Fair or Poor",
+    "Issue keyword": "Type a problem word, e.g. contrast, button, font, error"
+}
 
 
-# Open the update form for the selected audit.
-def update_selected(table):
-    index = selected_index(table)
-    if index is not None:
-        show_form(data["audits"][index], index)
-
-
-# Ask for confirmation, then delete the selected audit.
-def delete_selected(table):
-    index = selected_index(table)
-    if index is not None:
-        delete_audit(index)
-
-
-# Show a summary, confirm, delete and save.
-def delete_audit(index):
-    audit = data["audits"][index]
-    summary = (audit["id"] + " - " + audit["page_name"] + "\nAuditor: " + audit["auditor"]
-               + "\nScore: " + str(audit["score"]) + "\nDate: " + audit["date"])
-    if messagebox.askyesno("Delete audit?", "Delete this audit?\n\n" + summary):
-        data["audits"].pop(index)
-        save()
-        messagebox.showinfo("Deleted", "Audit " + audit["id"] + " was deleted.")
-        show_display_all()
-
-
-# Full details of one audit.
-def show_details(index):
-    record = data["audits"][index]
-    clear_content("Audit " + record["id"] + " - " + record["page_name"])
-    buttons = tk.Frame(content, bg=CONTENT_BG)
-    buttons.pack(side="bottom", anchor="w", pady=10)
-    make_button(buttons, "Back to All Audits", show_display_all, primary=True).pack(side="left")
-    make_button(buttons, "Update", lambda: show_form(record, index)).pack(side="left", padx=8)
-    make_button(buttons, "Delete", lambda: delete_audit(index)).pack(side="left")
-    lines = audit_tools.detail_lines(record, data["settings"]["tone"])
-    make_text_box(content, lines[1:])  # skip the first line, it is already the title
-
-
-# Search by page name, auditor, score band or issue keyword.
 def show_search():
-    clear_content("Search Audits")
-    bar = tk.Frame(content, bg=CONTENT_BG)
-    bar.pack(anchor="w", pady=(0, 10))
-    tk.Label(bar, text="Search by", font=BODY_FONT, bg=CONTENT_BG).pack(side="left")
-    field = ttk.Combobox(bar, values=["Page name", "Auditor", "Score band", "Issue keyword"],
-                         state="readonly", font=BODY_FONT, width=14)
+    gui_common.clear_content("Search audits", "1. Choose what to search by.   2. Type a word.   "
+                             "3. Press Search or Enter.", "search")
+    content = app["content"]
+    bar = tk.Frame(content, bg=gui_common.PAGE_BG)
+    bar.pack(fill="x", pady=(0, 4))
+    tk.Label(bar, text="Search by", font=gui_common.BODY_FONT, bg=gui_common.PAGE_BG).pack(side="left")
+    field = ttk.Combobox(bar, values=list(SEARCH_HINTS.keys()), state="readonly", font=gui_common.BODY_FONT,
+                         width=14)
     field.current(0)
     field.pack(side="left", padx=8)
     keyword = tk.StringVar()
-    entry = tk.Entry(bar, textvariable=keyword, font=BODY_FONT, width=24)
-    entry.pack(side="left", padx=4)
-    hint = tk.Label(content, text="Tip: for Score band type Good, Fair or Poor. "
-                    "For issues try contrast, button, font or error.",
-                    font=BODY_FONT, bg=CONTENT_BG, fg="#475569")
-    hint.pack(anchor="w")
-    results = tk.Frame(content, bg=CONTENT_BG)
+    entry = tk.Entry(bar, textvariable=keyword, font=gui_common.BODY_FONT, width=26, relief="solid", borderwidth=1)
+    entry.pack(side="left", padx=4, ipady=4)
+    hint = tk.Label(content, text=SEARCH_HINTS["Page name"], font=gui_common.SMALL_FONT,
+                    bg=gui_common.PAGE_BG, fg=gui_common.MUTED, anchor="w")
+    hint.pack(fill="x")
+    field.bind("<<ComboboxSelected>>", lambda event: hint.config(text=SEARCH_HINTS[field.get()]))
+    results = tk.Frame(content, bg=gui_common.PAGE_BG)
     results.pack(fill="both", expand=True, pady=8)
 
     # run the search and show the results table
@@ -587,178 +226,309 @@ def show_search():
         text = keyword.get().strip().lower()
         choice = field.get()
         if text == "":
-            messagebox.showerror("Search", "Please type something to search for.")
+            gui_common.paragraph(results, "Type something to search for first.", color=gui_common.FAIL_COLOR)
             return
         if choice == "Score band" and text not in ["good", "fair", "poor"]:
-            messagebox.showerror("Search", "Score band must be Good, Fair or Poor.")
+            gui_common.paragraph(results, "For Score band, type Good, Fair or Poor.", color=gui_common.FAIL_COLOR)
             return
         matches = []
-        for i in range(len(data["audits"])):
-            if audit_tools.audit_matches(data["audits"][i], choice, text):
-                matches.append([i, data["audits"][i]])
+        for i in range(len(app["data"]["audits"])):
+            if audit_tools.audit_matches(app["data"]["audits"][i], choice, text):
+                matches.append([i, app["data"]["audits"][i]])
         if len(matches) == 0:
-            tk.Label(results, text="No matching audits.", font=BODY_FONT, bg=CONTENT_BG).pack(anchor="w")
+            gui_common.paragraph(results, "No matching audits. Try a shorter word or another 'Search by'.")
             return
-        tk.Label(results, text=str(len(matches)) + " matching audit(s). Double-click one to open it.",
-                 font=BODY_FONT, bg=CONTENT_BG).pack(anchor="w")
+        gui_common.paragraph(results, str(len(matches)) + " matching audit(s).")
         table = make_audit_table(results, matches)
-        table.bind("<Double-1>", lambda event: view_selected(table))
+        table_buttons(results, table)
 
-    make_button(bar, "Search", run_search, primary=True).pack(side="left", padx=8)
+    gui_common.make_button(bar, "Search", run_search, "primary").pack(side="left", padx=8)
     entry.bind("<Return>", lambda event: run_search())
     entry.focus_set()
 
 
-# Summary report with a button to save it as a text file.
-def show_report():
-    clear_content("Summary Report")
-    lines = report.build_report(data["audits"])
+# ---------------------------------------------------------------
+# Summary report
+# ---------------------------------------------------------------
 
-    # ask where to save, then write the file
+# Find the fix suggestion for an issue title (used for the most common issue).
+def fix_for_issue(title):
+    for audit in app["data"]["audits"]:
+        for issue in checklist.build_issues(audit["rule_results"], audit["checklist"]):
+            if issue["title"] == title:
+                return issue["fix"]
+    return ""
+
+
+# A small number card for the report.
+def stat_card(parent, label, value, note):
+    outer = tk.Frame(parent, bg=gui_common.BORDER, padx=1, pady=1)
+    outer.pack(side="left", fill="both", expand=True, padx=(0, 10))
+    card = tk.Frame(outer, bg=gui_common.CARD_BG, padx=14, pady=10)
+    card.pack(fill="both", expand=True)
+    tk.Label(card, text=label, font=gui_common.SMALL_FONT, bg=gui_common.CARD_BG, fg=gui_common.MUTED,
+             anchor="w").pack(fill="x")
+    tk.Label(card, text=value, font=("Segoe UI", 22, "bold"), bg=gui_common.CARD_BG, anchor="w").pack(fill="x")
+    tk.Label(card, text=note, font=gui_common.SMALL_FONT, bg=gui_common.CARD_BG, anchor="w",
+             justify="left", wraplength=200).pack(fill="x")
+
+
+def show_report():
+    gui_common.clear_content("Summary report", "An overview of every audit saved so far.", "report")
+    content = app["content"]
+    numbers = report.summary_numbers(app["data"]["audits"])
+    if numbers is None:
+        card = gui_common.make_card(content)
+        gui_common.paragraph(card, "No records found. The report appears after your first audit.")
+        return
+
+    # save the report as a text file
     def save_report_file():
         filename = filedialog.asksaveasfilename(title="Save report", defaultextension=".txt",
-                                                initialfile="report.txt",
-                                                filetypes=[("Text files", "*.txt")])
+                                                initialfile="report.txt", filetypes=[("Text files", "*.txt")])
         if filename:
-            if report.save_report(lines, filename):
-                messagebox.showinfo("Report saved", "Report saved to:\n" + filename)
+            if report.save_report(report.build_report(app["data"]["audits"]), filename):
+                messagebox.showinfo("Report saved", "The report was saved to:\n" + filename)
             else:
                 messagebox.showerror("Report", "Could not save the report.")
 
-    if len(data["audits"]) > 0:
-        buttons = tk.Frame(content, bg=CONTENT_BG)
-        buttons.pack(side="bottom", anchor="w", pady=10)
-        make_button(buttons, "Save Report to Text File", save_report_file, primary=True).pack(side="left")
-    make_text_box(content, lines)
+    buttons = tk.Frame(content, bg=gui_common.PAGE_BG)
+    buttons.pack(side="bottom", fill="x", pady=10)
+    gui_common.make_button(buttons, "Save report as a text file...", save_report_file, "primary").pack(side="left")
+
+    body = gui_common.make_scroll_area(content)
+    row = tk.Frame(body, bg=gui_common.PAGE_BG)
+    row.pack(fill="x", pady=4)
+    stat_card(row, "Total audits", str(numbers["total"]), "pages checked")
+    stat_card(row, "Average score", format(numbers["average"], ".1f"),
+              checklist.get_band(int(numbers["average"] + 0.5)))
+    stat_card(row, "Highest", str(numbers["highest"]["score"]), numbers["highest"]["page_name"])
+    stat_card(row, "Lowest", str(numbers["lowest"]["score"]), numbers["lowest"]["page_name"])
+
+    tk.Label(body, text="Audits per band", font=gui_common.SECTION_FONT, bg=gui_common.PAGE_BG,
+             anchor="w").pack(fill="x", pady=(16, 4))
+    card = gui_common.make_card(body, 12)
+    for band in [["Good", "80 to 100"], ["Fair", "60 to 79"], ["Poor", "below 60"]]:
+        line = tk.Frame(card, bg=gui_common.CARD_BG)
+        line.pack(fill="x", pady=3)
+        gui_common.badge(line, band[0], gui_common.BAND_COLORS[band[0]]).pack(side="left")
+        tk.Label(line, text="  " + str(numbers["bands"][band[0]]) + " audit(s)   (score " + band[1] + ")",
+                 font=gui_common.BODY_FONT, bg=gui_common.CARD_BG).pack(side="left")
+
+    tk.Label(body, text="Most common problem", font=gui_common.SECTION_FONT, bg=gui_common.PAGE_BG,
+             anchor="w").pack(fill="x", pady=(16, 4))
+    card = gui_common.make_card(body, 12)
+    if numbers["most_common_count"] == 0:
+        gui_common.paragraph(card, "None. No problems were found in any audit.")
+    else:
+        tk.Label(card, text=numbers["most_common"] + "  (found in " + str(numbers["most_common_count"])
+                 + " audits)", font=gui_common.BOLD_FONT, bg=gui_common.CARD_BG, fg=gui_common.FAIL_COLOR,
+                 anchor="w").pack(fill="x")
+        gui_common.paragraph(card, "How to fix: " + fix_for_issue(numbers["most_common"]))
 
 
-# Settings: tone mode and AI on/off. Saved right away.
+# ---------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------
+
 def show_settings():
-    clear_content("Settings")
-    tk.Label(content, text="Tone mode", font=BOLD_FONT, bg=CONTENT_BG).pack(anchor="w")
-    tone_var = tk.StringVar(value=data["settings"]["tone"])
+    gui_common.clear_content("Settings", "Changes are saved as soon as you click them.", "settings")
+    body = gui_common.make_scroll_area(app["content"])
+    settings = app["data"]["settings"]
+
+    tk.Label(body, text="Feedback tone", font=gui_common.SECTION_FONT, bg=gui_common.PAGE_BG,
+             anchor="w").pack(fill="x")
+    gui_common.paragraph(body, "How the comments on your results sound. The fix suggestions are always "
+                         "plain and professional.", color=gui_common.MUTED)
+    tone_var = tk.StringVar(value=settings["tone"])
 
     # save the new tone as soon as it is picked
     def change_tone():
-        data["settings"]["tone"] = tone_var.get()
-        save()
+        settings["tone"] = tone_var.get()
+        gui_common.save()
 
     descriptions = {
-        "professional": "Professional - neutral, formal wording",
-        "light_roast": "Light Roast - playful, still with a clear fix",
-        "full_roast": "Full Roast - sarcastic, still with a clear fix"
+        "professional": "Professional: neutral, formal wording",
+        "light_roast": "Light Roast: playful jokes about the problems",
+        "full_roast": "Full Roast: sarcastic, for people who can take it"
     }
     for tone in ["professional", "light_roast", "full_roast"]:
-        tk.Radiobutton(content, text=descriptions[tone], value=tone, variable=tone_var,
-                       command=change_tone, font=BODY_FONT, bg=CONTENT_BG).pack(anchor="w", padx=12)
+        card = gui_common.make_card(body, 10)
+        tk.Radiobutton(card, text=descriptions[tone], value=tone, variable=tone_var, command=change_tone,
+                       font=gui_common.BOLD_FONT, bg=gui_common.CARD_BG, anchor="w").pack(fill="x")
+        gui_common.paragraph(card, "Example: \"" + tones.TONES[tone]["band_fair"][0] + "\"",
+                             color=gui_common.MUTED, font=gui_common.SMALL_FONT)
 
-    tk.Label(content, text="AI screenshot review (Google Gemini)", font=BOLD_FONT,
-             bg=CONTENT_BG).pack(anchor="w", pady=(20, 0))
-    ai_var = tk.BooleanVar(value=data["settings"]["ai_enabled"])
+    tk.Label(body, text="AI screenshot review (optional)", font=gui_common.SECTION_FONT,
+             bg=gui_common.PAGE_BG, anchor="w").pack(fill="x", pady=(18, 0))
+    gui_common.paragraph(body, "When this is on, a new audit gets an extra optional step where Google "
+                         "Gemini looks at a screenshot and suggests improvements. Advice only: it never "
+                         "changes the score.", color=gui_common.MUTED)
+    card = gui_common.make_card(body, 12)
+    ai_var = tk.BooleanVar(value=settings["ai_enabled"])
 
-    # save the AI setting and warn if the key is missing
+    # save the AI setting
     def change_ai():
-        data["settings"]["ai_enabled"] = ai_var.get()
-        save()
-        if ai_var.get() and ai_review.get_api_key() == "":
-            messagebox.showwarning("No API key", ai_review.API_KEY_ENV_VAR + " is not set, so the AI step "
-                                   "will be skipped until you set it. See README.md.")
+        settings["ai_enabled"] = ai_var.get()
+        gui_common.save()
 
-    tk.Checkbutton(content, text="Turn on AI review (advice only, never changes the score)",
-                   variable=ai_var, command=change_ai, font=BODY_FONT, bg=CONTENT_BG).pack(anchor="w", padx=12)
-    tk.Label(content, text="Settings are saved to audits.json as soon as you change them.",
-             font=BODY_FONT, bg=CONTENT_BG, fg="#475569").pack(anchor="w", pady=(20, 0))
+    tk.Checkbutton(card, text="Turn on the AI screenshot review", variable=ai_var, command=change_ai,
+                   font=gui_common.BOLD_FONT, bg=gui_common.CARD_BG, anchor="w").pack(fill="x")
+    if ai_review.get_api_key() == "":
+        gui_common.paragraph(card, "No API key found on this computer. To use the AI, set the "
+                             "GEMINI_API_KEY environment variable and restart the app (see README.md).",
+                             color=gui_common.FAIL_COLOR, font=gui_common.SMALL_FONT)
+    else:
+        gui_common.paragraph(card, "API key found.", color=gui_common.PASS_COLOR, font=gui_common.SMALL_FONT)
 
 
-# Help screen.
+# ---------------------------------------------------------------
+# Help
+# ---------------------------------------------------------------
+
+HELP_TOPICS = [
+    ["How do I check a page?",
+     "Press 'New audit' and follow the steps. Each step explains what to enter and how to find it. "
+     "Use Next and Back to move, and check everything on the Review step before saving."],
+    ["How do I find colors and sizes?",
+     "Press 'Measure on a screenshot' in the wizard. Open a PNG screenshot of your page (Win + Shift + S, "
+     "then save it), then drag a box around text or the button and press the 'Use' buttons. "
+     "Or right-click the page in Chrome/Edge and choose Inspect."],
+    ["What is a contrast ratio?",
+     "How different the text color is from the background, from 1 : 1 (same color) to 21 : 1 (black on "
+     "white). Body text needs at least 4.5 : 1 to be readable for most people."],
+    ["What does the score mean?",
+     "Up to 50 points for the measured checks (contrast, text size, button size) and up to 50 for the "
+     "checklist (Yes = 5, Partly = 2.5, No = 0 per question). Good: 80 or more. Fair: 60 to 79. Poor: below 60."],
+    ["I fixed my page. How do I check it again?",
+     "Open the old audit and press 'Re-audit this page after fixing it'. The old values are copied in, "
+     "so you only change what you fixed. The results then show what was fixed, what is still open and what is new."],
+    ["I made a typo in an audit.",
+     "Open the audit and press 'Edit (fix a typo)'. You get the Review step with an Edit button for each "
+     "part. The score is recalculated when you save."],
+    ["Where is my data?",
+     "In the file audits.json next to the app. It is saved after every change and loaded when the app "
+     "starts. The console version (python main.py) uses the same file."],
+    ["What is the AI review?",
+     "An optional extra (Settings). Google Gemini looks at a screenshot and gives suggestions. They are "
+     "advice only, may be wrong, and never change the score."]
+]
+
+
 def show_help():
-    clear_content("Help")
-    lines = [
-        "HOW THE SCORE WORKS",
-        "Rule checks (50 points, 3 checks worth 16.7 points each):",
-        "  - Contrast: each text/background pair needs a WCAG ratio of 4.5:1 or more.",
-        "    The contrast points are shared by the pairs (2 of 3 passing = 2/3 of the points).",
-        "  - Font size: body text must be 16 px or more.",
-        "  - Button size: 44x44 px or more on touch screens, 24x24 px otherwise.",
-        "Checklist (50 points): 10 Nielsen heuristics, Yes = 1, Partly = 0.5, No = 0, total x 5.",
-        "Bands: Good 80-100, Fair 60-79, Poor below 60.",
-        "",
-        "TIPS:",
-        "  - Use your browser's developer tools (right-click > Inspect) to find colors and sizes.",
-        "  - The 'Aa Sample' box in the form shows your colors and the contrast ratio live.",
-        "  - Press Esc or Cancel to leave a form without saving.",
-        "  - Adding a page name that already exists creates a new audit and shows what changed.",
-        "  - Use Update to correct mistakes in an existing audit.",
-        "  - AI suggestions are advice only and never change the score.",
-        "  - The console version (python main.py) uses the same audits.json file."
-    ]
-    make_text_box(content, lines)
-
-
-# Save and close the window.
-def save_and_exit():
-    storage.save_data(data)
-    root.destroy()
+    gui_common.clear_content("Help", "Answers to common questions.", "help")
+    body = gui_common.make_scroll_area(app["content"])
+    for topic in HELP_TOPICS:
+        card = gui_common.make_card(body, 12)
+        tk.Label(card, text=topic[0], font=gui_common.BOLD_FONT, bg=gui_common.CARD_BG, anchor="w").pack(fill="x")
+        gui_common.paragraph(card, topic[1])
 
 
 # ---------------------------------------------------------------
 # Main window
 # ---------------------------------------------------------------
 
+# Go to a screen from the sidebar (asks first if an audit is unfinished).
+def navigate(name):
+    if not gui_common.ok_to_leave():
+        return
+    gui_common.go(name)
+
+
+# Save and close the window (asks first if an audit is unfinished).
+def save_and_exit():
+    if not gui_common.ok_to_leave():
+        return
+    storage.save_data(app["data"])
+    app["root"].destroy()
+
+
 # Add one sidebar button.
-def add_sidebar_button(sidebar, text, command):
-    button = tk.Button(sidebar, text="  " + text, command=command, font=BODY_FONT, anchor="w",
-                       bg=SIDEBAR_BG, fg="white", activebackground=SIDEBAR_HOVER,
-                       activeforeground="white", relief="flat", padx=12, pady=8, cursor="hand2")
+def add_sidebar_button(sidebar, key, text, command):
+    button = tk.Button(sidebar, text="   " + text, command=command, font=gui_common.BODY_FONT, anchor="w",
+                       bg=gui_common.SIDEBAR_BG, fg="white", activebackground=gui_common.SIDEBAR_HOVER,
+                       activeforeground="white", relief="flat", padx=12, pady=9, cursor="hand2")
     button.pack(fill="x")
-    button.bind("<Enter>", lambda event: button.config(bg=SIDEBAR_HOVER))
-    button.bind("<Leave>", lambda event: button.config(bg=SIDEBAR_BG))
+    # hover effect, but keep the highlight of the current screen
+    button.bind("<Enter>", lambda event: hover(key, True))
+    button.bind("<Leave>", lambda event: hover(key, False))
+    if key != "":
+        app["sidebar_buttons"][key] = button
+    return button
+
+
+# Change a sidebar button's color when the mouse is over it.
+def hover(key, inside):
+    if key == "" or key == app["active"]:
+        return
+    if inside:
+        app["sidebar_buttons"][key].config(bg=gui_common.SIDEBAR_HOVER)
+    else:
+        app["sidebar_buttons"][key].config(bg=gui_common.SIDEBAR_BG)
 
 
 # Build the window, load the data and start the app.
 def main():
-    global data, root, content, title_label, status_label
-
-    data = storage.load_data()
-
+    app["data"] = storage.load_data()
     root = tk.Tk()
+    app["root"] = root
     root.title("UI Roast - HCI Audit System")
-    root.geometry("1150x760")
-    root.minsize(950, 600)
-    root.configure(bg=CONTENT_BG)
+    root.geometry("1180x800")
+    root.minsize(1000, 640)
+    root.configure(bg=gui_common.PAGE_BG)
 
     style = ttk.Style()
-    style.configure("Treeview", font=BODY_FONT, rowheight=30)
-    style.configure("Treeview.Heading", font=BOLD_FONT)
+    style.configure("Treeview", font=gui_common.BODY_FONT, rowheight=32)
+    style.configure("Treeview.Heading", font=gui_common.BOLD_FONT)
 
-    sidebar = tk.Frame(root, bg=SIDEBAR_BG, width=230)
+    # register every screen so other files can open them with gui_common.go(...)
+    app["pages"] = {
+        "home": show_home,
+        "new": gui_wizard.start_new,
+        "list": show_display_all,
+        "search": show_search,
+        "report": show_report,
+        "settings": show_settings,
+        "help": show_help,
+        "details": gui_results.show_details,
+        "edit": gui_wizard.start_edit,
+        "reaudit": gui_wizard.start_reaudit
+    }
+
+    sidebar = tk.Frame(root, bg=gui_common.SIDEBAR_BG, width=230)
     sidebar.pack(side="left", fill="y")
     sidebar.pack_propagate(False)
-    tk.Label(sidebar, text="UI Roast", font=("Segoe UI", 20, "bold"), bg=SIDEBAR_BG, fg="white").pack(
-        anchor="w", padx=20, pady=(20, 0))
-    tk.Label(sidebar, text="HCI Audit System", font=BODY_FONT, bg=SIDEBAR_BG, fg="#CBD5E1").pack(
-        anchor="w", padx=20, pady=(0, 20))
-    add_sidebar_button(sidebar, "Home", show_home)
-    add_sidebar_button(sidebar, "Add New Audit", lambda: show_form(None, None))
-    add_sidebar_button(sidebar, "All Audits", show_display_all)
-    add_sidebar_button(sidebar, "Search", show_search)
-    add_sidebar_button(sidebar, "Summary Report", show_report)
-    add_sidebar_button(sidebar, "Settings", show_settings)
-    add_sidebar_button(sidebar, "Help", show_help)
-    add_sidebar_button(sidebar, "Save and Exit", save_and_exit)
+    tk.Label(sidebar, text="UI Roast", font=("Segoe UI", 20, "bold"), bg=gui_common.SIDEBAR_BG,
+             fg="white").pack(anchor="w", padx=20, pady=(20, 0))
+    tk.Label(sidebar, text="HCI Audit System", font=gui_common.BODY_FONT, bg=gui_common.SIDEBAR_BG,
+             fg="#CBD5E1").pack(anchor="w", padx=20, pady=(0, 20))
+    add_sidebar_button(sidebar, "home", "Home", lambda: navigate("home"))
+    add_sidebar_button(sidebar, "new", "New audit", lambda: navigate("new"))
+    add_sidebar_button(sidebar, "list", "All audits", lambda: navigate("list"))
+    add_sidebar_button(sidebar, "search", "Search", lambda: navigate("search"))
+    add_sidebar_button(sidebar, "report", "Summary report", lambda: navigate("report"))
+    add_sidebar_button(sidebar, "settings", "Settings", lambda: navigate("settings"))
+    add_sidebar_button(sidebar, "help", "Help", lambda: navigate("help"))
+    exit_button = add_sidebar_button(sidebar, "", "Save and exit", save_and_exit)
+    exit_button.pack_forget()
+    exit_button.pack(side="bottom", fill="x", pady=(0, 12))
 
-    status_label = tk.Label(root, text="", font=BODY_FONT, bg="#E2E8F0", fg="#0F172A", anchor="w")
-    status_label.pack(side="bottom", fill="x")
+    app["status"] = tk.Label(root, text="", font=gui_common.SMALL_FONT, bg="#E2E8F0", fg=gui_common.TEXT,
+                             anchor="w", pady=4)
+    app["status"].pack(side="bottom", fill="x")
 
-    main_area = tk.Frame(root, bg=CONTENT_BG)
-    main_area.pack(side="left", fill="both", expand=True, padx=24, pady=16)
-    title_label = tk.Label(main_area, text="", font=TITLE_FONT, bg=CONTENT_BG, fg="#0F172A", anchor="w")
-    title_label.pack(fill="x", pady=(0, 12))
-    content = tk.Frame(main_area, bg=CONTENT_BG)
-    content.pack(fill="both", expand=True)
+    main_area = tk.Frame(root, bg=gui_common.PAGE_BG)
+    main_area.pack(side="left", fill="both", expand=True, padx=26, pady=16)
+    app["title"] = tk.Label(main_area, text="", font=gui_common.TITLE_FONT, bg=gui_common.PAGE_BG,
+                            fg=gui_common.TEXT, anchor="w")
+    app["title"].pack(fill="x")
+    app["subtitle"] = tk.Label(main_area, text="", font=gui_common.BODY_FONT, bg=gui_common.PAGE_BG,
+                               fg=gui_common.MUTED, anchor="w", justify="left", wraplength=880)
+    app["content"] = tk.Frame(main_area, bg=gui_common.PAGE_BG)
+    app["content"].pack(fill="both", expand=True, pady=(8, 0))
 
     root.protocol("WM_DELETE_WINDOW", save_and_exit)
-    update_status()
+    gui_common.update_status()
     show_home()
     root.mainloop()
 
